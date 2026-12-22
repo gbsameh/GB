@@ -1,0 +1,236 @@
+'use strict';
+
+// One settings module for the whole app: one schema, one JSON file, validated
+// on load so a corrupted or hand-edited file falls back to defaults instead of
+// breaking startup.
+
+const { app } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+const SHIELD_FIELDS = {
+  ads: { type: 'boolean', default: true },
+  trackers: { type: 'boolean', default: true },
+  thirdPartyCookies: { type: 'boolean', default: false },
+  fingerprinting: { type: 'boolean', default: false },
+  httpsOnly: { type: 'boolean', default: false },
+};
+
+const SCHEMA = {
+  language: { type: 'enum', values: ['ar', 'en'], default: 'ar' },
+  theme: { type: 'string', default: 'dark-mint', maxLength: 64 },
+  mode: { type: 'enum', values: ['light', 'dark', 'system'], default: 'dark' },
+  wallpaper: { type: 'string', default: '01-volumetric-glass', maxLength: 64 },
+  wallpaperPath: { type: 'string', default: '', maxLength: 4096 },
+  startTiles: { type: 'boolean', default: true },
+  dataSaver: { type: 'boolean', default: false },
+  tabs: {
+    type: 'object',
+    fields: {
+      sleepMinutes: { type: 'number', default: 30, min: 0, max: 1440 },
+    },
+  },
+  shields: { type: 'object', fields: SHIELD_FIELDS },
+  siteOverrides: { type: 'map', default: {}, maxEntries: 400 },
+  downloads: {
+    type: 'object',
+    fields: {
+      dir: { type: 'string', default: '', maxLength: 4096 },
+      askWhereToSave: { type: 'boolean', default: false },
+      history: { type: 'history', default: [], maxItems: 60 },
+    },
+  },
+  images: {
+    type: 'object',
+    fields: {
+      dir: { type: 'string', default: '', maxLength: 4096 },
+      minWidth: { type: 'number', default: 100, min: 0, max: 4000 },
+      minHeight: { type: 'number', default: 100, min: 0, max: 4000 },
+      types: { type: 'stringList', default: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'], maxItems: 12 },
+      picker: { type: 'plain', default: {}, maxEntries: 200 },
+    },
+  },
+  floatingVideo: { type: 'object', fields: { alwaysOnTop: { type: 'boolean', default: true } } },
+  tor: { type: 'object', fields: { enabled: { type: 'boolean', default: false } } },
+};
+
+const ORIGIN_RE = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i;
+
+let data = null;
+
+function filePath() {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function defaults() {
+  const out = {};
+  for (const [key, spec] of Object.entries(SCHEMA)) out[key] = defaultFor(spec);
+  return out;
+}
+
+function defaultFor(spec) {
+  if (spec.type === 'object') {
+    const out = {};
+    for (const [key, child] of Object.entries(spec.fields)) out[key] = defaultFor(child);
+    return out;
+  }
+  if (Array.isArray(spec.default)) return JSON.parse(JSON.stringify(spec.default));
+  if (spec.default && typeof spec.default === 'object') return JSON.parse(JSON.stringify(spec.default));
+  return spec.default;
+}
+
+function validateHistory(value, spec) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === 'object' && typeof item.path === 'string')
+    .slice(0, spec.maxItems || 60)
+    .map((item) => ({
+      path: String(item.path).slice(0, 4096),
+      name: typeof item.name === 'string' ? item.name.slice(0, 300) : '',
+      at: Number(item.at) || Date.now(),
+      size: Number(item.size) || 0,
+    }));
+}
+
+function validateOverrides(value, spec) {
+  const out = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  let count = 0;
+  for (const [origin, patch] of Object.entries(value)) {
+    if (count >= (spec.maxEntries || 400)) break;
+    if (!ORIGIN_RE.test(origin) || !patch || typeof patch !== 'object') continue;
+    const clean = {};
+    let any = false;
+    for (const [key, spec2] of Object.entries(SHIELD_FIELDS)) {
+      if (typeof patch[key] === 'boolean') {
+        clean[key] = patch[key];
+        any = true;
+      }
+    }
+    if (!any) continue;
+    out[origin.toLowerCase()] = clean;
+    count += 1;
+  }
+  return out;
+}
+
+function validateValue(value, spec) {
+  switch (spec.type) {
+    case 'boolean':
+      return typeof value === 'boolean' ? value : spec.default;
+    case 'string':
+      return typeof value === 'string' && value.length <= (spec.maxLength || 512) ? value : spec.default;
+    case 'enum':
+      return spec.values.includes(value) ? value : spec.default;
+    case 'number': {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return spec.default;
+      const min = typeof spec.min === 'number' ? spec.min : -Infinity;
+      const max = typeof spec.max === 'number' ? spec.max : Infinity;
+      return Math.min(max, Math.max(min, num));
+    }
+    case 'stringList':
+      return Array.isArray(value)
+        ? value.filter((item) => typeof item === 'string' && item.length <= 40).slice(0, spec.maxItems || 20)
+        : JSON.parse(JSON.stringify(spec.default));
+    case 'plain': {
+      const out = {};
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+      let count = 0;
+      for (const [key, item] of Object.entries(value)) {
+        if (count >= (spec.maxEntries || 200)) break;
+        if (typeof key !== 'string' || key.length > 200) continue;
+        if (typeof item === 'number' && Number.isFinite(item)) out[key] = item;
+        else if (typeof item === 'boolean') out[key] = item;
+        else if (typeof item === 'string' && item.length <= 200) out[key] = item;
+        else continue;
+        count += 1;
+      }
+      return out;
+    }
+    case 'history':
+      return validateHistory(value, spec);
+    case 'map':
+      return validateOverrides(value, spec);
+    case 'object': {
+      const stored = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      const out = {};
+      for (const [key, child] of Object.entries(spec.fields)) {
+        out[key] = validateValue(stored[key], child);
+      }
+      return out;
+    }
+    default:
+      return spec.default;
+  }
+}
+
+function validate(candidate) {
+  const out = {};
+  for (const [key, spec] of Object.entries(SCHEMA)) {
+    out[key] = validateValue(candidate ? candidate[key] : undefined, spec);
+  }
+  return out;
+}
+
+function load() {
+  if (data) return data;
+  let stored = null;
+  try {
+    stored = JSON.parse(fs.readFileSync(filePath(), 'utf8'));
+  } catch (err) {
+    stored = null; // missing or broken file: start from defaults
+  }
+  data = validate(stored);
+  return data;
+}
+
+function save() {
+  const target = filePath();
+  const tmp = target + '.tmp';
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmp, target);
+  } catch (err) {
+    console.error('[settings] could not save settings:', err && err.message);
+  }
+}
+
+function get(key) {
+  const store = load();
+  return key.split('.').reduce((acc, part) => (acc == null ? acc : acc[part]), store);
+}
+
+function set(key, value) {
+  const store = load();
+  const parts = key.split('.');
+  const last = parts.pop();
+  const clone = JSON.parse(JSON.stringify(store));
+  let node = clone;
+  for (const part of parts) {
+    if (!node[part] || typeof node[part] !== 'object') node[part] = {};
+    node = node[part];
+  }
+  node[last] = value;
+  // Validate the whole tree; an invalid value simply keeps the old one.
+  data = validate(clone);
+  save();
+  return get(key);
+}
+
+function all() {
+  return JSON.parse(JSON.stringify(load()));
+}
+
+function reset() {
+  data = defaults();
+  save();
+  return all();
+}
+
+function setLanguage(language) {
+  return set('language', language === 'en' ? 'en' : 'ar');
+}
+
+module.exports = { get, set, all, reset, setLanguage, defaults, filePath, SHIELD_FIELDS, SCHEMA };

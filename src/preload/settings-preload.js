@@ -1,0 +1,39 @@
+'use strict';
+
+// Bridge for the settings window.
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+const invoke = (channel, payload) => ipcRenderer.invoke(channel, payload);
+
+const subscribe = (channel) => (callback) => {
+  if (typeof callback !== 'function') return () => {};
+  const listener = (_event, data) => callback(data);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
+contextBridge.exposeInMainWorld('gbSettings', {
+  load: () => invoke('settings:load'),
+  set: (key, value) => invoke('settings:set', { key, value }),
+  setSite: (origin, key, value) => invoke('settings:set-site', { origin, key, value }),
+  clearSite: (origin) => invoke('settings:clear-site', { origin }),
+  pickWallpaper: () => invoke('settings:pick-wallpaper'),
+  clearWallpaper: () => invoke('settings:clear-wallpaper'),
+  pickDownloadFolder: () => invoke('settings:pick-download-folder'),
+  clearData: (options) => invoke('settings:clear-data', options),
+  downloadList: () => invoke('settings:download-list'),
+  openDownload: (path) => invoke('settings:download-open', { path }),
+  showDownload: (path) => invoke('settings:download-show', { path }),
+  removeDownload: (path) => invoke('settings:download-remove', { path }),
+  reset: () => invoke('settings:reset'),
+  close: () => invoke('settings:close'),
+  openFolder: (path) => invoke('settings:open-folder', { path }),
+  voiceNotePick: () => invoke('voicenote:pick'),
+  voiceNoteConvert: (input) => invoke('voicenote:convert', { input }),
+  voiceNoteCancel: (jobId) => invoke('voicenote:cancel', { jobId }),
+  voiceNoteStatus: () => invoke('voicenote:status'),
+  onTheme: subscribe('settings:theme'),
+  onLanguage: subscribe('settings:language'),
+  onVoiceNote: subscribe('voicenote:event'),
+});

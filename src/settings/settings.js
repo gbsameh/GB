@@ -1,0 +1,795 @@
+'use strict';
+
+// The settings window. Sections are built from a small declarative list, so the
+// search box can filter every row by its own label.
+
+const el = (id) => document.getElementById(id);
+
+const S = {
+  lang: 'ar',
+  dir: 'rtl',
+  strings: {},
+  settings: {},
+  theme: null,
+  themes: [],
+  site: null,
+  downloads: [],
+  downloadsStatus: {},
+  wallpapers: [],
+  tor: {},
+  voice: {},
+  voiceInput: '',
+  voiceJob: null,
+  voicePercent: 0,
+  voiceOutput: '',
+  version: '',
+  appName: 'GB',
+  licenses: [],
+  perf: {},
+  dataOptions: { cookies: true, cache: true, siteSettings: false, downloadsList: false, range: 'all' },
+  query: '',
+};
+
+function t(key, vars) {
+  const value = key.split('.').reduce((acc, part) => (acc == null ? acc : acc[part]), S.strings);
+  let text = typeof value === 'string' ? value : key;
+  if (vars) {
+    for (const [name, replacement] of Object.entries(vars)) {
+      text = text.split('{' + name + '}').join(String(replacement));
+    }
+  }
+  return text;
+}
+
+function button(label, onClick, className) {
+  const node = document.createElement('button');
+  node.className = 'btn' + (className ? ' ' + className : '');
+  node.textContent = label;
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function toggleButton(label, on, onClick) {
+  const node = document.createElement('button');
+  node.className = 'toggle' + (on ? ' on' : '');
+  node.textContent = label;
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+function segmented(options, current, onSelect) {
+  const wrap = document.createElement('div');
+  wrap.className = 'segmented';
+  for (const option of options) {
+    const node = document.createElement('button');
+    node.className = option.value === current ? 'selected' : '';
+    if (option.icon) {
+      const icon = document.createElement('span');
+      icon.innerHTML = window.GBIcons.markup(option.icon, { size: 15, filled: option.value === current });
+      node.appendChild(icon);
+    }
+    if (option.label) {
+      const text = document.createElement('span');
+      text.textContent = option.label;
+      node.appendChild(text);
+    }
+    node.addEventListener('click', () => onSelect(option.value));
+    wrap.appendChild(node);
+  }
+  return wrap;
+}
+
+function row(labelKey, hint, control, searchExtra) {
+  const node = document.createElement('div');
+  node.className = 'row';
+  const label = document.createElement('div');
+  label.className = 'row-label';
+  const name = document.createElement('div');
+  name.textContent = t(labelKey);
+  label.appendChild(name);
+  if (hint) {
+    const hintNode = document.createElement('div');
+    hintNode.className = 'row-hint';
+    hintNode.textContent = hint;
+    label.appendChild(hintNode);
+  }
+  const controlWrap = document.createElement('div');
+  controlWrap.className = 'row-control';
+  const items = Array.isArray(control) ? control : [control];
+  for (const item of items) if (item) controlWrap.appendChild(item);
+  node.append(label, controlWrap);
+  node.dataset.search = [t(labelKey), hint || '', searchExtra || ''].join(' ').toLowerCase();
+  return node;
+}
+
+function section(id, titleKey, hintKey) {
+  const node = document.createElement('section');
+  node.className = 'section';
+  node.id = 'section-' + id;
+  const title = document.createElement('h2');
+  title.textContent = t(titleKey);
+  node.appendChild(title);
+  if (hintKey) {
+    const hint = document.createElement('p');
+    hint.className = 'section-hint';
+    hint.textContent = t(hintKey);
+    node.appendChild(hint);
+  }
+  return node;
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 MB';
+  if (bytes > 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function applyTheme(theme) {
+  if (!theme || !theme.tokens) return;
+  S.theme = theme;
+  const root = document.documentElement;
+  for (const [name, value] of Object.entries(theme.tokens)) root.style.setProperty(name, value);
+  root.dataset.mode = theme.dark ? 'dark' : 'light';
+}
+
+async function save(key, value) {
+  const result = await window.gbSettings.set(key, value);
+  if (result && result.settings) S.settings = result.settings;
+  if (result && result.theme) applyTheme(result.theme);
+  render();
+  return result;
+}
+
+function buildAppearance() {
+  const node = section('appearance', 'settings.section.appearance', 'settings.section.appearanceHint');
+  const theme = S.theme || { themes: S.themes };
+
+  const swatches = document.createElement('div');
+  swatches.className = 'swatches';
+  for (const item of theme.themes || S.themes || []) {
+    const swatch = document.createElement('button');
+    swatch.className = 'swatch' + (item.id === theme.themeId ? ' selected' : '');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.background = item.accent || 'var(--accent)';
+    const label = document.createElement('span');
+    label.textContent = (item.name && (item.name[S.lang] || item.name.en)) || item.id;
+    swatch.append(dot, label);
+    swatch.addEventListener('click', () => save('theme', item.id));
+    swatches.appendChild(swatch);
+  }
+  node.appendChild(row('settings.theme', t('settings.themeHint'), swatches, 'mint blue amber pearl theme accent'));
+
+  node.appendChild(
+    row(
+      'settings.mode',
+      t('settings.modeHint'),
+      segmented(
+        [
+          { value: 'light', label: t('settings.light'), icon: 'sun' },
+          { value: 'dark', label: t('settings.dark'), icon: 'moon' },
+          { value: 'system', label: t('settings.system'), icon: 'monitor' },
+        ],
+        (S.theme && S.theme.mode) || S.settings.mode,
+        (value) => save('mode', value)
+      ),
+      'light dark system theme windows'
+    )
+  );
+
+  const wallpaperPath = S.settings.wallpaperPath || '';
+  const wallpaperButtons = [
+    button(t('settings.chooseImage'), async () => {
+      const result = await window.gbSettings.pickWallpaper();
+      if (result && result.settings) {
+        S.settings = result.settings;
+        render();
+      }
+    }),
+  ];
+  if (wallpaperPath) {
+    wallpaperButtons.push(
+      button(t('settings.clearWallpaper'), async () => {
+        const result = await window.gbSettings.clearWallpaper();
+        if (result && result.settings) {
+          S.settings = result.settings;
+          render();
+        }
+      })
+    );
+  }
+  node.appendChild(row('settings.wallpaper', wallpaperPath || t('settings.wallpaperHint'), wallpaperButtons, 'wallpaper background image start page'));
+
+  node.appendChild(
+    row(
+      'settings.startTiles',
+      t('settings.startTilesHint'),
+      toggleButton(S.settings.startTiles ? t('settings.on') : t('settings.off'), !!S.settings.startTiles, () =>
+        save('startTiles', !S.settings.startTiles)
+      ),
+      'tiles shortcuts links start page'
+    )
+  );
+
+  return node;
+}
+
+function buildShields() {
+  const node = section('shields', 'settings.section.shields', 'settings.section.shieldsHint');
+  const global = S.settings.shields || {};
+  const site = S.site || { effective: global, blocked: { total: 0 }, override: null, origin: '', host: '' };
+
+  const globalToggle = (key, labelKey, hintKey) =>
+    row(
+      labelKey,
+      t(hintKey),
+      toggleButton(global[key] ? t('settings.on') : t('settings.off'), !!global[key], () => save('shields.' + key, !global[key])),
+      'shields privacy ' + key
+    );
+
+  node.appendChild(globalToggle('ads', 'shields.ads', 'shields.adsHint'));
+  node.appendChild(globalToggle('trackers', 'shields.trackers', 'shields.trackersHint'));
+  node.appendChild(globalToggle('thirdPartyCookies', 'shields.thirdPartyCookies', 'shields.thirdPartyCookiesHint'));
+  node.appendChild(globalToggle('fingerprinting', 'shields.fingerprinting', 'shields.fingerprintingHint'));
+  node.appendChild(globalToggle('httpsOnly', 'shields.httpsOnly', 'shields.httpsOnlyHint'));
+  node.appendChild(
+    row(
+      'settings.dataSaver',
+      t('settings.dataSaverHint'),
+      toggleButton(S.settings.dataSaver ? t('settings.on') : t('settings.off'), !!S.settings.dataSaver, () =>
+        save('dataSaver', !S.settings.dataSaver)
+      ),
+      'data saver images media bandwidth'
+    )
+  );
+
+  const siteTitle = document.createElement('h2');
+  siteTitle.textContent = t('settings.siteTitle');
+  siteTitle.style.marginTop = '18px';
+  node.appendChild(siteTitle);
+
+  const siteHint = document.createElement('p');
+  siteHint.className = 'section-hint';
+  siteHint.textContent = site.host
+    ? t('settings.siteHint', { host: site.host, n: (site.blocked && site.blocked.total) || 0 })
+    : t('settings.siteNone');
+  node.appendChild(siteHint);
+
+  if (site.host) {
+    const origin = site.origin || 'https://' + site.host;
+    const siteToggle = (key, labelKey) => {
+      const value = !!(site.effective && site.effective[key]);
+      const overridden = !!(site.override && typeof site.override[key] === 'boolean');
+      return row(
+        labelKey,
+        overridden ? t('settings.siteOverridden') : t('settings.siteInherited'),
+        toggleButton(value ? t('settings.on') : t('settings.off'), value, async () => {
+          const result = await window.gbSettings.setSite(origin, key, !value);
+          if (result && result.site) {
+            S.site = result.site;
+            render();
+          }
+        }),
+        'site override ' + key
+      );
+    };
+    node.appendChild(siteToggle('ads', 'shields.ads'));
+    node.appendChild(siteToggle('trackers', 'shields.trackers'));
+    node.appendChild(siteToggle('thirdPartyCookies', 'shields.thirdPartyCookies'));
+    node.appendChild(siteToggle('fingerprinting', 'shields.fingerprinting'));
+    node.appendChild(siteToggle('httpsOnly', 'shields.httpsOnly'));
+
+    node.appendChild(
+      row(
+        'settings.siteReset',
+        t('settings.siteResetHint'),
+        button(t('settings.siteReset'), async () => {
+          const result = await window.gbSettings.clearSite(origin);
+          if (result && result.site) {
+            S.site = result.site;
+            render();
+          }
+        }),
+        'reset site default'
+      )
+    );
+  }
+  return node;
+}
+
+function buildData() {
+  const node = section('data', 'settings.section.data', 'settings.section.dataHint');
+  const checks = document.createElement('div');
+  checks.className = 'checks';
+  const options = [
+    { key: 'cookies', labelKey: 'settings.dataCookies' },
+    { key: 'cache', labelKey: 'settings.dataCache' },
+    { key: 'siteSettings', labelKey: 'settings.dataSite' },
+    { key: 'downloadsList', labelKey: 'settings.dataDownloads' },
+  ];
+  for (const option of options) {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !!S.dataOptions[option.key];
+    input.addEventListener('change', () => {
+      S.dataOptions[option.key] = input.checked;
+    });
+    const text = document.createElement('span');
+    text.textContent = t(option.labelKey);
+    label.append(input, text);
+    checks.appendChild(label);
+  }
+  node.appendChild(row('settings.dataWhat', t('settings.dataWhatHint'), checks, 'cookies cache site data downloads clear'));
+
+  const range = document.createElement('select');
+  for (const option of [
+    { value: 'hour', labelKey: 'settings.rangeHour' },
+    { value: 'day', labelKey: 'settings.rangeDay' },
+    { value: 'week', labelKey: 'settings.rangeWeek' },
+    { value: 'all', labelKey: 'settings.rangeAll' },
+  ]) {
+    const item = document.createElement('option');
+    item.value = option.value;
+    item.textContent = t(option.labelKey);
+    if (S.dataOptions.range === option.value) item.selected = true;
+    range.appendChild(item);
+  }
+  range.addEventListener('change', () => {
+    S.dataOptions.range = range.value;
+  });
+  node.appendChild(
+    row(
+      'settings.dataRange',
+      t('settings.dataRangeHint'),
+      [range, button(t('settings.dataClear'), async () => {
+        const result = await window.gbSettings.clearData({
+          cookies: S.dataOptions.cookies,
+          cache: S.dataOptions.cache,
+          siteSettings: S.dataOptions.siteSettings,
+          downloadsList: S.dataOptions.downloadsList,
+          range: S.dataOptions.range,
+        });
+        if (result && result.downloads) S.downloads = result.downloads;
+        if (result && result.result) {
+          showStatus(t('settings.dataCleared', { n: result.result.cookies || 0 }));
+        }
+        render();
+      }, 'danger')],
+      'clear browsing data range time'
+    )
+  );
+  node.appendChild(row('settings.dataWhere', t('settings.dataWhereHint'), [], 'storage profile folder user data'));
+  return node;
+}
+
+function buildDownloads() {
+  const node = section('downloads', 'settings.section.downloads', 'settings.section.downloadsHint');
+  const dir = (S.downloadsStatus && S.downloadsStatus.downloadsDir) || '';
+
+  node.appendChild(
+    row('settings.downloadFolder', dir || t('settings.downloadFolderHint'), [
+      button(t('settings.chooseFolder'), async () => {
+        const result = await window.gbSettings.pickDownloadFolder();
+        if (result && result.ok) {
+          S.settings = result.settings;
+          const status = await window.gbSettings.load();
+          if (status && status.downloadsStatus) S.downloadsStatus = status.downloadsStatus;
+          render();
+        }
+      }),
+      button(t('settings.openFolder'), async () => {
+        await window.gbSettings.openFolder(dir);
+      }),
+    ], 'folder path save downloads')
+  );
+
+  node.appendChild(
+    row(
+      'settings.askWhereToSave',
+      t('settings.askWhereToSaveHint'),
+      toggleButton(S.settings.downloads && S.settings.downloads.askWhereToSave ? t('settings.on') : t('settings.off'), !!(S.settings.downloads && S.settings.downloads.askWhereToSave), () =>
+        save('downloads.askWhereToSave', !(S.settings.downloads && S.settings.downloads.askWhereToSave))
+      ),
+      'ask save dialog downloads'
+    )
+  );
+
+  const list = document.createElement('div');
+  list.className = 'list';
+  if (!S.downloads.length) {
+    const empty = document.createElement('div');
+    empty.className = 'row-hint';
+    empty.textContent = t('settings.downloadsEmpty');
+    list.appendChild(empty);
+  }
+  for (const item of S.downloads.slice(0, 20)) {
+    const rowNode = document.createElement('div');
+    rowNode.className = 'list-item';
+    const grow = document.createElement('div');
+    grow.className = 'grow';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = item.name || item.path;
+    const meta = document.createElement('div');
+    meta.className = 'row-hint mono';
+    meta.textContent = item.path;
+    grow.append(name, meta);
+    const actions = document.createElement('div');
+    actions.className = 'row-control';
+    actions.append(
+      button(t('settings.openFile'), () => window.gbSettings.openDownload(item.path)),
+      button(t('settings.showInFolder'), () => window.gbSettings.showDownload(item.path)),
+      button(t('settings.removeFromList'), async () => {
+        const result = await window.gbSettings.removeDownload(item.path);
+        if (result && result.downloads) {
+          S.downloads = result.downloads;
+          render();
+        }
+      }, 'danger')
+    );
+    rowNode.append(grow, actions);
+    list.appendChild(rowNode);
+  }
+  const listRow = document.createElement('div');
+  listRow.className = 'row';
+  listRow.dataset.search = t('settings.downloadsList') + ' history files';
+  const label = document.createElement('div');
+  label.className = 'row-label';
+  const heading = document.createElement('div');
+  heading.textContent = t('settings.downloadsList');
+  label.appendChild(heading);
+  const control = document.createElement('div');
+  control.className = 'row-control';
+  control.style.flex = '1 1 100%';
+  control.appendChild(list);
+  listRow.append(label, control);
+  node.appendChild(listRow);
+  return node;
+}
+
+function buildTools() {
+  const node = section('tools', 'settings.section.tools', 'settings.section.toolsHint');
+  const status = S.voice || {};
+
+  const pickButton = button(t('voiceNote.pick'), async () => {
+    const result = await window.gbSettings.voiceNotePick();
+    if (result && result.ok) {
+      S.voiceInput = result.path;
+      S.voiceOutput = '';
+      S.voicePercent = 0;
+      render();
+    }
+  });
+
+  const convertButton = button(
+    t('voiceNote.convert'),
+    async () => {
+      if (!S.voiceInput) return;
+      const result = await window.gbSettings.voiceNoteConvert(S.voiceInput);
+      if (result && !result.ok) {
+        showStatus((result.title ? result.title + ': ' : '') + (result.message || result.code || ''));
+      }
+      render();
+    },
+    'primary'
+  );
+  convertButton.disabled = !S.voiceInput || !status.ffmpeg;
+
+  node.appendChild(
+    row(
+      'voiceNote.title',
+      status.ffmpeg
+        ? t('voiceNote.hint', { dir: status.dir || '' })
+        : t('downloads.missingBody', { missing: 'ffmpeg.exe', dir: (S.downloadsStatus && S.downloadsStatus.binDir) || '' }),
+      [pickButton, convertButton],
+      'voice note audio opus ogg convert ffmpeg'
+    )
+  );
+
+  if (S.voiceInput) {
+    node.appendChild(row('voiceNote.input', S.voiceInput, [], 'input file'));
+  }
+
+  if (S.voiceJob != null || S.voiceOutput) {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const fill = document.createElement('span');
+    fill.style.width = Math.max(0, Math.min(100, S.voicePercent || 0)) + '%';
+    bar.appendChild(fill);
+    const openButton = S.voiceOutput ? button(t('settings.openFolder'), () => window.gbSettings.openFolder(status.dir || '')) : null;
+    node.appendChild(row('voiceNote.progress', S.voiceOutput || '', [bar, openButton], 'progress output'));
+  }
+
+  const note = document.createElement('p');
+  note.className = 'section-hint';
+  note.textContent = t('voiceNote.limit');
+  node.appendChild(note);
+  return node;
+}
+
+function buildTor() {
+  const node = section('tor', 'settings.section.tor', 'settings.section.torHint');
+  const tor = S.tor || {};
+  node.appendChild(
+    row(
+      'tor.enable',
+      t('tor.enableHint'),
+      toggleButton(tor.enabled ? t('tor.enabled') : t('tor.disabled'), !!tor.enabled, async () => {
+        const result = await window.gbSettings.set('tor.enabled', !tor.enabled);
+        if (result && result.settings) S.settings = result.settings;
+        const fresh = await window.gbSettings.load();
+        if (fresh && fresh.torStatus) S.tor = fresh.torStatus;
+        render();
+      }),
+      'tor onion proxy privacy'
+    )
+  );
+  node.appendChild(row('tor.proxy', (tor.host || '127.0.0.1') + ':' + (tor.port || 9050), [], 'proxy socks 9050'));
+  node.appendChild(row('tor.status', tor.available ? t('tor.available') : t('tor.notAvailable'), [], 'status reachable'));
+
+  const legal = document.createElement('p');
+  legal.className = 'section-hint';
+  legal.textContent = t('tor.legal');
+  node.appendChild(legal);
+  return node;
+}
+
+function buildLanguage() {
+  const node = section('language', 'settings.section.language', 'settings.section.languageHint');
+  node.appendChild(
+    row(
+      'settings.language',
+      t('settings.languageHint'),
+      segmented(
+        [
+          { value: 'ar', label: 'العربية' },
+          { value: 'en', label: 'English' },
+        ],
+        S.lang,
+        (value) => save('language', value)
+      ),
+      'language arabic english direction rtl ltr'
+    )
+  );
+  return node;
+}
+
+function buildAbout() {
+  const node = section('about', 'settings.section.about', 'settings.section.aboutHint');
+  node.appendChild(row('settings.version', S.appName + ' ' + S.version, [], 'version about'));
+  const sleepMinutes = (S.settings.tabs && S.settings.tabs.sleepMinutes) || 0;
+  const sleepInput = document.createElement('input');
+  sleepInput.type = 'number';
+  sleepInput.min = '0';
+  sleepInput.max = '1440';
+  sleepInput.value = String(sleepMinutes);
+  sleepInput.style.width = '80px';
+  sleepInput.addEventListener('change', () => save('tabs.sleepMinutes', Number(sleepInput.value) || 0));
+  node.appendChild(row('settings.sleepMinutes', t('settings.sleepMinutesHint'), sleepInput, 'sleeping tabs memory discard'));
+  const perf = S.perf || {};
+  const perfText = t('settings.perfValue', { mem: perf.memoryMB || 0, live: perf.live || 0, sleeping: perf.sleeping || 0, data: formatBytes(perf.downloaded || 0) });
+  node.appendChild(row('settings.perf', perfText, [], 'performance memory tabs data session'));
+
+  const licenses = document.createElement('ul');
+  licenses.className = 'licenses';
+  for (const item of S.licenses || []) {
+    const li = document.createElement('li');
+    li.textContent = item.name + ' - ' + item.license;
+    licenses.appendChild(li);
+  }
+  const licenseRow = document.createElement('div');
+  licenseRow.className = 'row';
+  licenseRow.dataset.search = 'licenses components third party';
+  const licenseLabel = document.createElement('div');
+  licenseLabel.className = 'row-label';
+  const heading = document.createElement('div');
+  heading.textContent = t('settings.licenses');
+  licenseLabel.appendChild(heading);
+  const licenseControl = document.createElement('div');
+  licenseControl.className = 'row-control';
+  licenseControl.style.flex = '1 1 100%';
+  licenseControl.appendChild(licenses);
+  licenseRow.append(licenseLabel, licenseControl);
+  node.appendChild(licenseRow);
+
+  node.appendChild(
+    row(
+      'settings.reset',
+      t('settings.resetHint'),
+      button(t('settings.reset'), async () => {
+        const result = await window.gbSettings.reset();
+        if (result && result.settings) S.settings = result.settings;
+        if (result && result.theme) applyTheme(result.theme);
+        if (result) {
+          S.site = result.site || S.site;
+          S.downloads = result.downloads || S.downloads;
+          S.tor = result.torStatus || S.tor;
+          S.voice = result.voiceNote || S.voice;
+          S.licenses = result.licenses || S.licenses;
+          S.version = result.version || S.version;
+        }
+        render();
+      }, 'danger'),
+      'reset defaults restore'
+    )
+  );
+  return node;
+}
+
+/* ---------- shell ---------- */
+
+function showStatus(text) {
+  let toast = el('status-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'status-toast';
+    toast.style.cssText =
+      'position:fixed;inset-inline:0;bottom:16px;margin:0 auto;width:max-content;max-width:80%;padding:10px 16px;' +
+      'border:1px solid var(--border);border-radius:10px;background:var(--surface-2);color:var(--text);' +
+      'box-shadow:var(--shadow);font-size:12.5px;z-index:99';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = text;
+  toast.style.display = 'block';
+  clearTimeout(showStatus.timer);
+  showStatus.timer = setTimeout(() => {
+    toast.style.display = 'none';
+  }, 5000);
+}
+
+const SECTIONS = [
+  ['appearance', 'sun', 'settings.section.appearance', () => buildAppearance()],
+  ['shields', 'shieldOn', 'settings.section.shields', () => buildShields()],
+  ['data', 'trash', 'settings.section.data', () => buildData()],
+  ['downloads', 'downloads', 'settings.section.downloads', () => buildDownloads()],
+  ['tools', 'play', 'settings.section.tools', () => buildTools()],
+  ['tor', 'globe', 'settings.section.tor', () => buildTor()],
+  ['language', 'globe', 'settings.section.language', () => buildLanguage()],
+  ['about', 'check', 'settings.section.about', () => buildAbout()],
+];
+
+function applySearch() {
+  const query = (S.query || '').trim().toLowerCase();
+  for (const sectionNode of document.querySelectorAll('.section')) {
+    let visible = 0;
+    for (const rowNode of sectionNode.querySelectorAll('.row')) {
+      const haystack = rowNode.dataset.search || '';
+      const match = !query || haystack.indexOf(query) !== -1;
+      rowNode.classList.toggle('hidden', !match);
+      if (match) visible += 1;
+    }
+    sectionNode.classList.toggle('hidden', query ? visible === 0 : false);
+  }
+  for (const navItem of document.querySelectorAll('.nav-item')) {
+    const target = document.getElementById('section-' + navItem.dataset.target);
+    navItem.classList.toggle('hidden', !!target && target.classList.contains('hidden'));
+  }
+}
+
+function render() {
+  const nav = el('nav');
+  const content = el('content');
+  nav.textContent = '';
+  content.textContent = '';
+
+  for (const entry of SECTIONS) {
+    const id = entry[0];
+    const icon = entry[1];
+    const titleKey = entry[2];
+    const build = entry[3];
+    const navItem = document.createElement('button');
+    navItem.className = 'nav-item';
+    navItem.dataset.target = id;
+    navItem.innerHTML = window.GBIcons.markup(icon, { size: 17 }) + '<span></span>';
+    navItem.querySelector('span').textContent = t(titleKey);
+    navItem.addEventListener('click', () => {
+      const target = el('section-' + id);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    nav.appendChild(navItem);
+    content.appendChild(build());
+  }
+
+  el('title').textContent = t('settings.title');
+  el('search').placeholder = t('settings.search');
+  window.GBIcons.render(document);
+  applySearch();
+}
+
+function wire() {
+  el('close').addEventListener('click', () => window.gbSettings.close());
+  el('search').addEventListener('input', (event) => {
+    S.query = event.target.value;
+    applySearch();
+  });
+
+  window.gbSettings.onTheme((theme) => {
+    applyTheme(theme);
+    render();
+  });
+
+  window.gbSettings.onLanguage((payload) => {
+    S.lang = payload.lang;
+    S.dir = payload.dir;
+    S.strings = payload.strings;
+    document.documentElement.lang = S.lang;
+    document.documentElement.dir = S.dir;
+    render();
+  });
+
+  window.gbSettings.onVoiceNote((event) => {
+    if (!event) return;
+    if (event.type === 'started') {
+      S.voiceJob = event.jobId;
+      S.voicePercent = 0;
+      S.voiceOutput = '';
+      render();
+      return;
+    }
+    if (event.type === 'progress') {
+      S.voicePercent = event.percent || 0;
+      const fill = document.querySelector('#section-tools .bar > span');
+      if (fill) fill.style.width = Math.min(100, S.voicePercent) + '%';
+      return;
+    }
+    if (event.type === 'done') {
+      S.voiceJob = null;
+      S.voicePercent = 100;
+      S.voiceOutput = event.output || '';
+      render();
+      showStatus(t('voiceNote.done', { path: S.voiceOutput }));
+      return;
+    }
+    if (event.type === 'failed') {
+      S.voiceJob = null;
+      render();
+      showStatus(t('voiceNote.failed') + ': ' + (event.message || ''));
+      return;
+    }
+    if (event.type === 'cancelled') {
+      S.voiceJob = null;
+      render();
+    }
+  });
+}
+
+async function boot() {
+  let data = null;
+  try {
+    data = await window.gbSettings.load();
+  } catch (err) {
+    data = null;
+  }
+  if (!data || data.ok === false) {
+    document.body.textContent = 'GB settings could not load.';
+    return;
+  }
+  S.lang = data.lang;
+  S.dir = data.dir;
+  S.strings = data.strings;
+  S.settings = data.settings || {};
+  S.theme = data.theme;
+  S.themes = data.themes || [];
+  S.site = data.site;
+  S.downloads = data.downloads || [];
+  S.downloadsStatus = data.downloadsStatus || {};
+  S.wallpapers = data.wallpapers || [];
+  S.tor = data.torStatus || {};
+  S.voice = data.voiceNote || {};
+  S.version = data.version || '';
+  S.appName = data.appName || 'GB';
+  S.licenses = data.licenses || [];
+  S.perf = data.perf || {};
+
+  document.documentElement.lang = S.lang;
+  document.documentElement.dir = S.dir;
+  applyTheme(S.theme);
+  wire();
+  render();
+}
+
+boot().catch((err) => {
+  document.body.textContent = 'GB settings failed: ' + String((err && err.message) || err);
+});
