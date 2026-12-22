@@ -41,7 +41,6 @@
       "!release/**"
     ],
     "asar": true,
-    "releaseType": "release",
     "win": {
       "icon": "assets/icon.ico",
       "target": [
@@ -75,7 +74,8 @@
       {
         "provider": "github",
         "owner": "gbsameh",
-        "repo": "GB"
+        "repo": "GB",
+        "releaseType": "release"
       }
     ]
   },
