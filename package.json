@@ -1,0 +1,22 @@
+{
+  "name": "gb-browser",
+  "productName": "GB",
+  "version": "1.0.0",
+  "description": "GB - a fast, private, Arabic-first desktop browser built on Electron",
+  "main": "src/main/main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check-syntax.js",
+    "package": "electron-packager . --platform=win32 --arch=x64 --out=dist --icon=assets/icon.ico --overwrite --asar --prune=true --ignore=\"^/dist\" --ignore=\"^/test\" --ignore=\"\\.bat$\""
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-packager": "^17.1.2"
+  },
+  "dependencies": {
+    "@ghostery/adblocker-electron": "2.20.3"
+  },
+  "author": "gbsameh <gbsameh@users.noreply.github.com>"
+}
