@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>GB</title>
+    <style>
+      :root {
+        --bg: #0f1218; --surface: #151a21; --surface-2: #1b222b; --surface-3: #232c37;
+        --border: #2a3441; --text: #e8eef2; --text-muted: #93a1ae; --accent: #3ddc97;
+        --accent-contrast: #062018; --accent-soft: rgba(61,220,151,0.16); --danger: #ff6b6b;
+        --shadow: 0 18px 44px rgba(0,0,0,0.45);
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; overflow: hidden; }
+      body {
+        display: flex; flex-direction: column; height: 100%;
+        background: var(--bg); color: var(--text);
+        font-family: "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+        font-size: 13px; -webkit-font-smoothing: antialiased;
+      }
+      button, input, select { font: inherit; color: inherit; }
+      header {
+        display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 12px;
+        border-bottom: 1px solid var(--border); background: var(--surface); -webkit-app-region: drag;
+      }
+      header .title { font-weight: 600; font-size: 14px; -webkit-app-region: no-drag; }
+      header .spacer { flex: 1 1 auto; }
+      .icon-btn {
+        display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px;
+        background: transparent; color: var(--text-muted); cursor: pointer; -webkit-app-region: no-drag;
+      }
+      .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+      #bar {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface);
+      }
+      .btn {
+        display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px;
+        border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2);
+        color: var(--text); cursor: pointer; font-size: 12.5px;
+      }
+      .btn:hover { background: var(--surface-3); }
+      .btn.primary { border-color: transparent; background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+      .field { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 12px; }
+      .field input { width: 64px; height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--text); }
+      .field select { height: 28px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); color: var(--text); }
+      #count { margin-inline-start: auto; color: var(--text-muted); font-size: 12px; }
+      #grid {
+        flex: 1 1 auto; overflow: auto; padding: 14px;
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-content: start;
+      }
+      .card {
+        position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+        border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer;
+      }
+      .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+      .card .thumb { height: 120px; border-radius: 7px; background: var(--surface-3); overflow: hidden; display: grid; place-items: center; }
+      .card .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+      .card .meta { color: var(--text-muted); font-size: 11px; display: flex; justify-content: space-between; gap: 6px; }
+      .card input[type=checkbox] { position: absolute; inset-inline-start: 12px; top: 12px; width: 16px; height: 16px; accent-color: var(--accent); }
+      .card .open { position: absolute; inset-inline-end: 8px; bottom: 8px; height: 22px; padding: 0 8px; font-size: 10.5px; opacity: 0; }
+      .card:hover .open, .card:focus-within .open { opacity: 1; }
+      #empty { padding: 40px; text-align: center; color: var(--text-muted); }
+      ::-webkit-scrollbar { width: 10px; }
+      ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 999px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="title" id="title">GB</div>
+      <div class="spacer"></div>
+      <button id="close" class="icon-btn" data-icon="close" aria-label="close"></button>
+    </header>
+    <div id="bar">
+      <button id="select-all" class="btn"></button>
+      <button id="clear" class="btn"></button>
+      <label class="field"><span id="min-w-label"></span><input id="min-w" type="number" min="0" step="10" /></label>
+      <label class="field"><span id="min-h-label"></span><input id="min-h" type="number" min="0" step="10" /></label>
+      <label class="field"><span id="sort-label"></span>
+        <select id="sort">
+          <option value="none"></option>
+          <option value="size"></option>
+          <option value="area"></option>
+        </select>
+      </label>
+      <span id="count"></span>
+      <button id="save" class="btn primary"></button>
+    </div>
+    <div id="grid"></div>
+    <div id="empty" hidden></div>
+    <script src="../renderer/icons.js"></script>
+    <script src="picker.js"></script>
+  </body>
+</html>
