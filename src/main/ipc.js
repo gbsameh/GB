@@ -20,6 +20,7 @@ const voiceNote = require('./voice-note');
 const imageSaver = require('./image-saver');
 const pickerWindow = require('./picker-window');
 const updater = require('./updater');
+const tools = require('./tools');
 
 function entryOf(event) {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -52,6 +53,7 @@ function bootstrapFor(entry) {
     theme: themes.payload(),
     tabs: state,
     adblock: adblock.stateFor(activeHost(entry), activeContentsId(entry)),
+    tools: tools.status(),
     downloads: { status: downloads.status(), dir: downloads.downloadsDir() },
     torStatus: Object.assign({ enabled: settings.get('tor.enabled') === true }, tor.status()),
     window: { maximized: entry.win.isMaximized() },
@@ -237,6 +239,14 @@ function registerAdblock() {
     return { ok: true, adblock: state };
   });
 
+  handle('tools:state', () => ({ ok: true, tools: tools.status() }));
+
+  handle('tools:retry', (event, payload) => {
+    const which = payload && (payload.which === 'yt-dlp' || payload.which === 'ffmpeg') ? payload.which : undefined;
+    tools.retry(which).catch(() => {});
+    return { ok: true, tools: tools.status() };
+  });
+
   handle('update:state', () => ({ ok: true, update: updater.status() }));
 
   handle('update:restart', () => updater.restart());
@@ -395,8 +405,8 @@ const LICENSES = [
   { name: '@ghostery/adblocker-electron', license: 'MPL-2.0' },
   { name: 'EasyList (bundled filter list)', license: 'CC BY-SA 3.0 / GPLv3' },
   { name: 'EasyPrivacy (bundled filter list)', license: 'GPLv3 / CC BY-SA 3.0' },
-  { name: 'yt-dlp (not bundled, put in bin/)', license: 'Unlicense' },
-  { name: 'FFmpeg (not bundled, put in bin/)', license: 'LGPL-2.1+ / GPLv2+' },
+  { name: 'yt-dlp (downloaded on first run, not bundled)', license: 'Unlicense' },
+  { name: 'FFmpeg (downloaded on first run, not bundled)', license: 'LGPL-2.1+ / GPLv2+' },
 ];
 
 function perfStats() {

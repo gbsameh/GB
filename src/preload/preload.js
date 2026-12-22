@@ -46,6 +46,11 @@ contextBridge.exposeInMainWorld('gb', {
     menu: () => invoke('shield:menu'),
   },
 
+  tools: {
+    state: () => invoke('tools:state'),
+    retry: (which) => invoke('tools:retry', { which }),
+  },
+
   updates: {
     state: () => invoke('update:state'),
     restart: () => invoke('update:restart'),
@@ -91,5 +96,6 @@ contextBridge.exposeInMainWorld('gb', {
     windowState: subscribe('window:state'),
     focusAddress: subscribe('ui:focus-address'),
     updateState: subscribe('update:state'),
+    toolsState: subscribe('tools:state'),
   },
 });

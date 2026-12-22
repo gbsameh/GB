@@ -14,11 +14,18 @@ const { app } = require('electron');
 const i18n = require('./i18n');
 const settings = require('./settings');
 
-const BIN_DIR = path.join(__dirname, '..', '..', 'bin');
+const tools = require('./tools');
+
 const IS_WIN = process.platform === 'win32';
 const EXE = IS_WIN ? '.exe' : '';
-const YTDLP_PATH = path.join(BIN_DIR, 'yt-dlp' + EXE);
-const FFMPEG_PATH = path.join(BIN_DIR, 'ffmpeg' + EXE);
+
+// The binaries come from tools.js: a hand-placed copy in bin/ wins, otherwise
+// the verified copies GB fetched into its own tools folder.
+function binDir() {
+  const ytdlp = tools.resolve('yt-dlp');
+  if (ytdlp) return path.dirname(ytdlp);
+  return tools.manualDir;
+}
 
 const QUALITY_ARGS = {
   best: ['-f', 'bv*+ba/b'],
@@ -82,7 +89,8 @@ function removeHistory(target) {
 }
 
 function resolveYtdlp() {
-  if (fs.existsSync(YTDLP_PATH)) return YTDLP_PATH;
+  const resolved = tools.resolve('yt-dlp');
+  if (resolved) return resolved;
   // Handy while developing on macOS/Linux; Windows always uses bin/.
   if (!IS_WIN) {
     for (const candidate of ['/usr/local/bin/yt-dlp', '/usr/bin/yt-dlp', '/opt/homebrew/bin/yt-dlp']) {
@@ -93,14 +101,17 @@ function resolveYtdlp() {
 }
 
 function status() {
+  const ytdlp = tools.resolve('yt-dlp');
+  const ffmpeg = tools.resolve('ffmpeg');
   return {
-    ytdlp: !!resolveYtdlp(),
-    ffmpeg: fs.existsSync(FFMPEG_PATH),
-    ytdlpPath: YTDLP_PATH,
-    ffmpegPath: FFMPEG_PATH,
-    binDir: BIN_DIR,
+    ytdlp: !!ytdlp,
+    ffmpeg: !!ffmpeg,
+    ytdlpPath: ytdlp,
+    ffmpegPath: ffmpeg,
+    binDir: binDir(),
     downloadsDir: downloadsDir(),
     platform: process.platform,
+    tools: tools.status(),
   };
 }
 
@@ -130,7 +141,7 @@ function uniquePath(target) {
 }
 
 function missingBinariesMessage(missing) {
-  return i18n.t('downloads.missingBody', { missing: missing.join(' + '), dir: BIN_DIR });
+  return i18n.t('downloads.missingBody', { missing: missing.join(' + '), dir: binDir() });
 }
 
 function parseNumber(value) {
@@ -148,15 +159,20 @@ function start(options, onEvent) {
   }
 
   const ytdlp = resolveYtdlp();
+  const ffmpeg = tools.resolve('ffmpeg');
   const missing = [];
   if (!ytdlp) missing.push('yt-dlp' + EXE);
-  if (!fs.existsSync(FFMPEG_PATH)) missing.push('ffmpeg' + EXE);
+  if (!ffmpeg) missing.push('ffmpeg' + EXE);
   if (missing.length) {
+    // The bootstrap may still be fetching them: tell the caller to wait, not
+    // to look for a bin folder.
+    const toolsState = tools.status();
     return {
       ok: false,
       code: 'MISSING_BINARIES',
       missing,
-      binDir: BIN_DIR,
+      busy: toolsState.status === 'downloading' || toolsState.status === 'checking',
+      binDir: binDir(),
       title: i18n.t('downloads.missingTitle'),
       message: missingBinariesMessage(missing),
     };
@@ -169,7 +185,7 @@ function start(options, onEvent) {
     '--no-warnings',
     '--no-mtime',
     '--ffmpeg-location',
-    BIN_DIR,
+    path.dirname(ffmpeg),
     '-o',
     target,
     '--progress-template',
@@ -185,7 +201,7 @@ function start(options, onEvent) {
   let child;
   try {
     child = spawn(ytdlp, args, {
-      cwd: BIN_DIR,
+      cwd: binDir(),
       windowsHide: true,
       env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
     });
@@ -402,8 +418,15 @@ module.exports = {
   history,
   removeHistory,
   recordHistory,
-  ffmpegPath: FFMPEG_PATH,
-  ytdlpPath: YTDLP_PATH,
+  get ffmpegPath() {
+    return tools.resolve('ffmpeg');
+  },
+  get ytdlpPath() {
+    return tools.resolve('yt-dlp');
+  },
+  get BIN_DIR() {
+    return binDir();
+  },
   cancel,
   cancelAll,
   status,
@@ -413,5 +436,4 @@ module.exports = {
   setSaveObserver,
   sessionBytes,
   downloadsDir,
-  BIN_DIR,
 };

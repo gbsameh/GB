@@ -282,5 +282,14 @@
   "update": {
     "ready": "GB {version} جاهز للتثبيت. أعد التشغيل لإكمال التحديث.",
     "restart": "إعادة تشغيل GB"
+  },
+  "tools": {
+    "checking": "جارٍ تجهيز أدوات التنزيل…",
+    "downloading": "جارٍ تنزيل {name}… {percent}%",
+    "failed": "تعذّر تجهيز أدوات التنزيل. {detail}",
+    "retry": "إعادة المحاولة",
+    "nameYtdlp": "yt-dlp",
+    "nameFfmpeg": "ffmpeg",
+    "manual": "أو ضع الملفات يدوياً في مجلد bin داخل مجلد GB."
   }
 }

@@ -15,6 +15,7 @@ const browserWindows = require('./browser-window');
 const floating = require('./floating-video');
 const debug = require('./debug');
 const updater = require('./updater');
+const tools = require('./tools');
 
 // The name drives the user-data folder (%APPDATA%\GB on Windows).
 app.setName(config.APP_NAME);
@@ -79,6 +80,20 @@ if (!gotLock) {
             if (active) entry.tabs.load(active, targetUrl);
             await new Promise((resolve) => setTimeout(resolve, 7000));
           }
+          if (process.env.GB_TOOLS_TEST) {
+            const pending = tools.ensure();
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            await debug.capture(entry.win.webContents, shotBase + '-tools.png');
+            const st = await pending;
+            console.log('[tools] status', JSON.stringify({ status: st.status, source: st.source, ytdlp: st.versions.ytdlp, ffmpeg: st.versions.ffmpeg, missing: st.missing, error: st.error, dir: st.toolsDir }));
+            for (const name of ['yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe']) {
+              try {
+                console.log('[tools] file', name, require('fs').statSync(require('path').join(st.toolsDir, name)).size);
+              } catch (err) {
+                console.log('[tools] missing', name);
+              }
+            }
+          }
           if (process.env.GB_UPDATE_TEST) {
             browserWindows.broadcast('update:state', { status: 'ready', version: '1.0.1', ready: true, packaged: true, canUpdate: true });
             await new Promise((resolve) => setTimeout(resolve, 800));
@@ -118,6 +133,13 @@ if (!gotLock) {
               console.error('[shot] picker window missing');
             }
           }
+          if (process.env.GB_SETTINGS) {
+            const settingsWindow = require('./settings-window');
+            settingsWindow.open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            const sw = settingsWindow.current();
+            if (sw) await debug.capture(sw.webContents, shotBase + '-settings.png');
+          }
           console.log('[shot] done');
         } catch (err) {
           console.error('[shot] error', err && err.message);
@@ -133,6 +155,14 @@ if (!gotLock) {
     } catch (err) {
       console.error('[updater] could not start', err && err.message);
     }
+
+    // Tools: fetch yt-dlp/ffmpeg in the background if they are missing, and
+    // refresh an aging yt-dlp. The chrome shows one small progress line.
+    tools.onChange((info) => browserWindows.broadcast('tools:state', info));
+    tools
+      .ensure()
+      .then(() => tools.refreshIfStale())
+      .catch((err) => console.error('[tools] bootstrap failed', err && err.message));
 
     // Building the filter engine takes a moment; do it after the first paint.
     adblock

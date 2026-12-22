@@ -21,6 +21,8 @@ const state = {
   jobs: [],
   noticeAction: null,
   update: { status: 'idle', version: '', ready: false },
+  tools: { status: 'idle', progress: 0, current: '', error: '' },
+  toolsNotice: false,
   updateNotice: '',
   addressDirty: false,
 };
@@ -215,6 +217,37 @@ function showNotice(text, options = {}) {
     setTimeout(() => {
       if (el('notice-text').textContent === text) notice.hidden = true;
     }, options.autoHideMs);
+  }
+}
+
+function applyToolsState(info) {
+  if (!info) return;
+  state.tools = info;
+  if (info.status === 'checking' || info.status === 'downloading') {
+    const name = info.current === 'ffmpeg' ? t('tools.nameFfmpeg') : t('tools.nameYtdlp');
+    el('notice-text').textContent =
+      info.status === 'checking' ? t('tools.checking') : t('tools.downloading', { name, percent: info.progress || 0 });
+    el('notice-action').hidden = true;
+    state.noticeAction = null;
+    el('notice').hidden = false;
+    state.toolsNotice = true;
+    return;
+  }
+  if (info.status === 'ready') {
+    if (state.toolsNotice) {
+      hideNotice();
+      state.toolsNotice = false;
+    }
+    return;
+  }
+  if (info.status === 'error') {
+    showNotice(t('tools.failed', { detail: info.error || '' }), {
+      actionLabel: t('tools.retry'),
+      action: () => {
+        if (window.gb.tools) window.gb.tools.retry();
+      },
+    });
+    state.toolsNotice = true;
   }
 }
 
@@ -468,6 +501,7 @@ function wire() {
 
   window.gb.on.tabsState((payload) => applyTabsState(payload));
   window.gb.on.updateState((update) => applyUpdateState(update));
+  window.gb.on.toolsState((info) => applyToolsState(info));
   window.gb.on.theme((theme) => applyTheme(theme));
   window.gb.on.language((payload) => applyLanguage(payload));
   window.gb.on.downloads((data) => handleDownloadEvent(data));
@@ -512,6 +546,12 @@ async function boot() {
   const dir = (data.downloads && data.downloads.dir) || '';
   const hint = el('downloads-hint');
   if (hint) hint.textContent = dir ? t('downloads.downloadsDir', { dir }) : '';
+  if (window.gb.tools) {
+    window.gb.tools
+      .state()
+      .then((result) => applyToolsState(result && result.tools))
+      .catch(() => {});
+  }
   if (window.gb.updates) {
     window.gb.updates
       .state()

@@ -282,5 +282,14 @@
   "update": {
     "ready": "GB {version} is ready to install. Restart to finish the update.",
     "restart": "Restart GB"
+  },
+  "tools": {
+    "checking": "Preparing the download tools…",
+    "downloading": "Downloading {name}… {percent}%",
+    "failed": "The download tools could not be prepared. {detail}",
+    "retry": "Try again",
+    "nameYtdlp": "yt-dlp",
+    "nameFfmpeg": "ffmpeg",
+    "manual": "Or place the files by hand in the bin folder inside the GB folder."
   }
 }
