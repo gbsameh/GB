@@ -22,6 +22,7 @@ Installed copies update themselves: GB checks GitHub Releases quietly a few seco
 - **Private windows.** An in-memory session that writes no history, cookies or cache to disk, marked in the interface.
 - **Optional Tor window.** Off by default, over `socks5://127.0.0.1:9050`, with an isolated session and downloads disabled inside it.
 - **Downloads.** yt-dlp with ffmpeg for merging: best video, 1080p, 720p or audio only, with a progress bar, cancel, and a download button over each real video on the page.
+- **Self-installing download tools.** yt-dlp and ffmpeg arrive on first run, verified against the publisher's checksums, with a progress line in the toolbar; a failed fetch offers one retry. yt-dlp updates itself every couple of weeks so downloads keep working as sites change.
 - **Floating video.** An always-on-top, resizable window that keeps the video playing, plus the browser's own picture-in-picture where the page supports it.
 - **Voice notes.** Converts an audio or video file to a mono 48 kHz Ogg Opus file that sites accept as a voice note.
 - **Image saver.** Collects the images a page has already loaded, shows them in a grid with size and type, and saves the ones you tick.
@@ -55,19 +56,19 @@ Installed copies update themselves: GB checks GitHub Releases quietly a few seco
    This produces `dist\GB-win32-x64\GB.exe`. It takes a few minutes and needs internet once, to fetch the Windows Electron runtime.
 
 5. Double-click **`Create Shortcut.bat`** once. It puts a GB icon on your desktop.
+6. Nothing else. GB fetches yt-dlp and ffmpeg itself on first run (see [Download tools](#download-tools)).
 
 From then on, start GB from that icon or from `dist\GB-win32-x64\GB.exe`. No commands, no terminal.
 
 `GB.bat` in the project root also starts GB with one double-click: it runs the packaged build if it exists, otherwise the local Electron.
 
-### Downloads need two extra programs
+### Download tools
 
-The browser runs without them and shows a clear message where they matter. To enable downloads, put these three files in the `bin` folder:
+GB fetches the three programs its downloader needs by itself: `yt-dlp.exe` from the yt-dlp GitHub releases, and `ffmpeg.exe` plus `ffprobe.exe` from the BtbN FFmpeg-Builds release. They are downloaded on first run, or whenever a file is missing, with a small progress line in the toolbar. Each file is checked against the publisher's own SHA-256 checksums before it is used, and a download that fails shows one message with a retry action instead of retrying in a loop.
 
-- `yt-dlp.exe` from <https://github.com/yt-dlp/yt-dlp/releases>
-- `ffmpeg.exe` and `ffprobe.exe` from <https://www.gyan.dev/ffmpeg/builds> (the `bin` files from the essentials build)
+They land in `%APPDATA%\GB\tools`, not next to the program, because an installed copy lives in Program Files and cannot write there. yt-dlp is refreshed about every two weeks: GB compares the newest published version with the copy it has and replaces an outdated one, so downloads keep working as sites change.
 
-`bin/` is empty in the repository on purpose: those binaries are large, and their licences are their own.
+If you would rather manage the files yourself, put `yt-dlp.exe`, `ffmpeg.exe` and `ffprobe.exe` in the `bin` folder inside the GB folder and GB uses those copies instead. That also works on a machine where the only way out is a proxy you control. `bin/` is empty in the repository on purpose: those binaries are large, and their licences are their own.
 
 ## Developer path
 
@@ -122,7 +123,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the longer version, and [SECURITY.md]
 - Waking a sleeping tab is a fresh load of the same address, so a half-filled form is lost. Scroll position comes back.
 - Data saver blocks image and media requests for the whole page; a site that draws its images from scripts may look broken until you use the banner action.
 - Tor is blocked in some countries, using circumvention tools carries legal risk there, and `.onion` sites carry their own risks. That is why the feature ships off.
-- GB makes no network request of its own beyond the update check against GitHub Releases: no telemetry, no analytics.
+- GB's own network traffic is limited to named sources and nothing else: the GitHub Releases update check, and the three download tools from the yt-dlp and BtbN FFmpeg-Builds releases, each checked against the publisher's SHA-256 checksums. No telemetry, no analytics, no ads, no prefetching.
+- The download tools live in `%APPDATA%\GB\tools`; the copies in `bin/`, if you put any there, win over them.
 
 [REMAINING.md](REMAINING.md) lists the open items of this version with the honest reason each one is open.
 

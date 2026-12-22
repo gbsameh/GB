@@ -13,9 +13,10 @@ Build dependencies:
 - electron-builder (MIT)
 - electron-packager (MIT)
 
-Not bundled, downloaded by the user into bin/:
-- yt-dlp (Unlicense)
-- FFmpeg (LGPL-2.1+ / GPLv2+)
+Fetched at runtime by the app, not bundled in the repository:
+- yt-dlp (Unlicense), from the yt-dlp GitHub releases
+- FFmpeg and ffprobe (LGPL-2.1+ / GPLv2+), from the BtbN FFmpeg-Builds GPL build
+Each file is checked against the publisher's own SHA-256 checksums before use.
 
 The GB icon, the wallpapers in assets/wallpapers/ and the screenshots in docs/
 are part of this project and are MIT licensed with it.

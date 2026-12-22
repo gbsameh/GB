@@ -5,7 +5,7 @@ with the honest reason each item is still open.
 
 ## Verified in this build
 - The app starts on Linux under xvfb: chrome renders RTL Arabic, the start page loads, a page navigates, the image picker window opens with the page's images, tab sleeping puts a background tab to sleep and waking it reloads it, and the data-saver banner and toolbar icon appear.
-- `npm run check` parses all 33 JavaScript files.
+- `npm run check` parses all 34 JavaScript files.
 - The floating video window plays a local video: the player page loads the stream, shows the title and closes on its own button.
 - The settings window renders its section titles in Arabic and English.
 - Not yet run: a Windows machine. The Windows steps in the README are written from the project layout, not from a run on Windows.
@@ -20,3 +20,5 @@ with the honest reason each item is still open.
 6. Voice notes: the converter writes a correct mono 48 kHz Ogg Opus file. Whether a site shows it as a voice note is the site's decision.
 7. Tor: the feature ships off. It needs a local Tor process on socks5://127.0.0.1:9050 that this project does not bundle or install.
 8. No Chrome extension support, no sync, no telemetry by design. Updates are wired but only an installed build checks for them.
+9. Tool bootstrap: yt-dlp and ffmpeg are downloaded and checksum-verified on first run, but only on Windows can the app start them to read a version string, so that version check has never run here. The download, the SHA-256 check and the zip extraction were run on Linux against the real published files.
+10. An update from 1.0.0 to a published 1.0.1 has not been seen end to end; it needs a real release on GitHub.
