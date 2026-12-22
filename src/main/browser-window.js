@@ -1,0 +1,326 @@
+'use strict';
+
+// Creates browser windows: the frameless window that hosts the chrome UI and
+// the tab views, plus the wiring between the two.
+
+const { BrowserWindow, Menu, session } = require('electron');
+const path = require('path');
+
+const config = require('./config');
+const i18n = require('./i18n');
+const themes = require('./themes');
+const settings = require('./settings');
+const adblock = require('./adblock');
+const tor = require('./tor');
+const media = require('./media-sniffer');
+const downloads = require('./downloads');
+const { TabManager } = require('./tabs');
+const debug = require('./debug');
+const imageSaver = require('./image-saver');
+const { actionFor } = require('./shortcuts');
+
+const windows = new Map(); // window id -> entry
+let privateCounter = 0;
+
+const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock']);
+
+function homeUrl(incognito, isTor) {
+  if (isTor) return config.HOME_URL + '?tor=1';
+  return incognito ? config.HOME_URL + '?private=1' : config.HOME_URL;
+}
+
+// A partition without the "persist:" prefix lives in memory only: no cookies,
+// no cache and no storage are written to disk.
+function createPrivateSession() {
+  privateCounter += 1;
+  const partition = 'gb-private-' + Date.now() + '-' + privateCounter;
+  return session.fromPartition(partition, { cache: false });
+}
+
+function prepareSession(ses, options = {}) {
+  if (options.tor) return; // the Tor session installs its own guards
+  ses.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(ALLOWED_PERMISSIONS.has(permission));
+  });
+  adblock.attach(ses);
+  media.attach(ses);
+  downloads.attachSession(ses);
+}
+
+function send(entry, channel, payload) {
+  if (!entry || !entry.win || entry.win.isDestroyed()) return;
+  try {
+    entry.win.webContents.send(channel, payload);
+  } catch (err) {
+    /* the renderer may be gone */
+  }
+}
+
+function entryOfWindow(win) {
+  return win ? windows.get(win.id) || null : null;
+}
+
+function entryOfWebContents(webContents) {
+  if (!webContents) return null;
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    for (const tab of entry.tabs.tabs.values()) {
+      if (tab.webContents === webContents) return entry;
+    }
+  }
+  return null;
+}
+
+function firstWindow() {
+  for (const entry of windows.values()) {
+    if (!entry.win.isDestroyed()) return entry;
+  }
+  return null;
+}
+
+function windowCount() {
+  let count = 0;
+  for (const entry of windows.values()) if (!entry.win.isDestroyed()) count += 1;
+  return count;
+}
+
+function handleShortcut(entry, action) {
+  const tabs = entry.tabs;
+  switch (action) {
+    case 'new-tab':
+      tabs.create();
+      break;
+    case 'close-tab':
+      tabs.closeActive();
+      break;
+    case 'new-private':
+      createBrowserWindow({ incognito: true });
+      break;
+    case 'focus-address':
+      send(entry, 'ui:focus-address');
+      break;
+    case 'reload':
+    case 'reload-hard':
+    case 'back':
+    case 'forward':
+    case 'stop':
+      tabs.nav(action);
+      break;
+    case 'next-tab':
+      tabs.cycle(1);
+      break;
+    case 'prev-tab':
+      tabs.cycle(-1);
+      break;
+    case 'devtools': {
+      const tab = tabs.active();
+      if (tab && !tab.webContents.isDestroyed()) {
+        if (tab.webContents.isDevToolsOpened()) tab.webContents.closeDevTools();
+        else tab.webContents.openDevTools({ mode: 'detach' });
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function paint(entry, themePayload) {
+  const background = (themePayload && themePayload.tokens && themePayload.tokens['--bg']) || '#0F1218';
+  try {
+    entry.win.setBackgroundColor(background);
+  } catch (err) {
+    /* ignore */
+  }
+  for (const tab of entry.tabs.tabs.values()) {
+    try {
+      tab.view.setBackgroundColor(background);
+    } catch (err) {
+      /* ignore */
+    }
+    const url = tab.url || '';
+    if (url.startsWith('gb://start')) {
+      tab.webContents
+        .executeJavaScript('window.gbApplyTheme && window.gbApplyTheme()', true)
+        .catch(() => {});
+    }
+  }
+}
+
+async function createBrowserWindow(options = {}) {
+  const incognito = !!options.incognito;
+  const isTor = !!options.tor;
+  let ses;
+  if (isTor) {
+    // setProxy has to finish before the first request, so this path waits.
+    ses = await tor.createTorSession();
+  } else {
+    ses = incognito ? createPrivateSession() : session.defaultSession;
+  }
+  prepareSession(ses, { tor: isTor });
+
+  const themePayload = themes.payload();
+
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 840,
+    minWidth: 720,
+    minHeight: 480,
+    frame: false,
+    show: false,
+    backgroundColor: themePayload.tokens['--bg'] || '#0F1218',
+    title: config.APP_NAME,
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'preload', 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webviewTag: false,
+      navigateOnDragDrop: false,
+    },
+  });
+
+  win.setMenuBarVisibility(false);
+
+  const sleepMinutes = Number(settings.get('tabs.sleepMinutes')) || 0;
+  const sleepMs = process.env.GB_SLEEP_MS ? Number(process.env.GB_SLEEP_MS) : sleepMinutes * 60000;
+  const tabs = new TabManager(win, { session: ses, incognito, tor: isTor, sleepMs });
+  const entry = { win, tabs, session: ses, incognito, tor: isTor, id: win.id };
+  windows.set(win.id, entry);
+
+  tabs.on('changed', () => send(entry, 'tabs:state', tabs.state()));
+  tabs.on('load-error', (tab, error) => {
+    send(entry, 'app:notice', {
+      kind: 'load-error',
+      description: error && error.description,
+      code: error && error.code,
+      url: error && error.url,
+    });
+  });
+  tabs.on('empty', () => {
+    if (!win.isDestroyed()) win.close();
+  });
+  tabs.on('shortcut', (action) => handleShortcut(entry, action));
+
+  tabs.on('page-context-menu', (tab) => {
+    if (!tab || win.isDestroyed()) return;
+    const template = [
+      {
+        label: i18n.t('images.saveAll'),
+        click: () => {
+          imageSaver.save(entry, tab.webContents, {}).catch(() => {});
+        },
+      },
+      { type: 'separator' },
+      { label: i18n.t('settings.open'), click: () => require('./settings-window').open(entry) },
+    ];
+    Menu.buildFromTemplate(template).popup({ window: win });
+  });
+
+  win.webContents.on('before-input-event', (event, input) => {
+    const action = actionFor(input);
+    if (!action) return;
+    event.preventDefault();
+    handleShortcut(entry, action);
+  });
+
+  const reportWindowState = () => send(entry, 'window:state', { maximized: win.isMaximized() });
+  win.on('maximize', reportWindowState);
+  win.on('unmaximize', reportWindowState);
+
+  win.on('closed', () => {
+    windows.delete(win.id);
+    if (incognito) {
+      // Belt and braces: the session was memory-only, and we wipe it anyway.
+      try {
+        ses.clearStorageData().catch(() => {});
+        ses.clearCache().catch(() => {});
+      } catch (err) {
+        /* ignore */
+      }
+    }
+  });
+
+  debug.attach(win.webContents, 'chrome');
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) win.show();
+  });
+
+  tabs.create({ url: options.url || homeUrl(incognito, isTor) });
+
+  return entry;
+}
+
+function broadcast(channel, payload) {
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    send(entry, channel, payload);
+  }
+}
+
+function broadcastTheme() {
+  const payload = themes.payload();
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    send(entry, 'app:theme', payload);
+    paint(entry, payload);
+  }
+  return payload;
+}
+
+function broadcastLanguage() {
+  const lang = i18n.current();
+  const payload = { lang, dir: lang === 'ar' ? 'rtl' : 'ltr', strings: i18n.stringsFor(lang) };
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    send(entry, 'app:language', payload);
+    for (const tab of entry.tabs.tabs.values()) {
+      const url = tab.url || '';
+      if (url.startsWith('gb://start')) {
+        tab.webContents
+          .executeJavaScript('window.gbApplyLanguage && window.gbApplyLanguage()', true)
+          .catch(() => {});
+      }
+    }
+  }
+  return payload;
+}
+
+function broadcastAdblock() {
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    send(entry, 'tabs:state', entry.tabs.state());
+  }
+}
+
+function sendToWindowOfWebContents(webContentsId, channel, payload) {
+  const entry = entryOfWebContentsByWebContentsId(webContentsId);
+  if (entry) send(entry, channel, payload);
+}
+
+function entryOfWebContentsByWebContentsId(id) {
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    for (const tab of entry.tabs.tabs.values()) {
+      if (tab.webContents && tab.webContents.id === id) return entry;
+    }
+  }
+  return null;
+}
+
+module.exports = {
+  windows,
+  createBrowserWindow,
+  broadcast,
+  broadcastTheme,
+  broadcastLanguage,
+  broadcastAdblock,
+  send,
+  sendToWindowOfWebContents,
+  entryOfWindow,
+  entryOfWebContents,
+  firstWindow,
+  windowCount,
+};

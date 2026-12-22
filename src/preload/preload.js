@@ -1,0 +1,95 @@
+'use strict';
+
+// The only bridge between the chrome UI and the main process.
+// No Node, no remote module, one narrow object.
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+const invoke = (channel, payload) => ipcRenderer.invoke(channel, payload);
+
+const subscribe = (channel) => (callback) => {
+  if (typeof callback !== 'function') return () => {};
+  const listener = (_event, data) => callback(data);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
+contextBridge.exposeInMainWorld('gb', {
+  bootstrap: () => invoke('app:bootstrap'),
+  refresh: () => invoke('app:state'),
+  setLanguage: (lang) => invoke('app:set-language', { lang }),
+  setTheme: (id) => invoke('app:set-theme', { id }),
+  setMode: (mode) => invoke('app:set-mode', { mode }),
+  setChromeHeight: (height) => invoke('chrome:set-height', { height }),
+
+  window: {
+    control: (action) => invoke('win:control', { action }),
+    newPrivate: () => invoke('win:new-private'),
+  },
+
+  tabs: {
+    create: (url) => invoke('tabs:create', { url }),
+    close: (id) => invoke('tabs:close', { id }),
+    activate: (id) => invoke('tabs:activate', { id }),
+    navigate: (input) => invoke('tabs:navigate', { input }),
+    nav: (action) => invoke('tabs:nav', { action }),
+    retry: () => invoke('tabs:retry'),
+  },
+
+  images: {
+    pick: () => invoke('images:pick'),
+    saveAll: () => invoke('images:save-all'),
+    cancel: () => invoke('images:cancel'),
+  },
+
+  shield: {
+    menu: () => invoke('shield:menu'),
+  },
+
+  updates: {
+    state: () => invoke('update:state'),
+    restart: () => invoke('update:restart'),
+  },
+
+  saver: {
+    allowSite: () => invoke('saver:allow-site'),
+    toggle: (enabled) => invoke('saver:toggle', { enabled }),
+  },
+
+  openSettings: () => invoke('settings:open'),
+
+  adblock: {
+    state: () => invoke('adblock:state'),
+    toggleSite: () => invoke('adblock:toggle-site'),
+    toggleGlobal: (enabled) => invoke('adblock:toggle-global', { enabled }),
+  },
+
+  downloads: {
+    status: () => invoke('downloads:status'),
+    start: (quality, url) => invoke('downloads:start', { quality, url }),
+    cancel: (jobId) => invoke('downloads:cancel', { jobId }),
+    openFolder: () => invoke('downloads:open-folder'),
+  },
+
+  video: {
+    float: () => invoke('video:float'),
+    nativePip: () => invoke('video:native-pip'),
+  },
+
+  tor: {
+    status: (force) => invoke('tor:status', { force: !!force }),
+    setEnabled: (enabled) => invoke('tor:set-enabled', { enabled: !!enabled }),
+    open: () => invoke('tor:open'),
+  },
+
+  on: {
+    tabsState: subscribe('tabs:state'),
+    notice: subscribe('app:notice'),
+    downloads: subscribe('downloads:event'),
+    theme: subscribe('app:theme'),
+    language: subscribe('app:language'),
+    windowState: subscribe('window:state'),
+    focusAddress: subscribe('ui:focus-address'),
+    updateState: subscribe('update:state'),
+  },
+});

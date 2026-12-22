@@ -1,0 +1,614 @@
+'use strict';
+
+// One WebContentsView per tab, owned by one window.
+//
+// The chrome (tab strip + toolbar) is the window's own webContents and is
+// drawn at the top. Every tab is a child view of the window's content view,
+// positioned under the chrome. Only the active tab is attached.
+
+const { WebContentsView } = require('electron');
+const { EventEmitter } = require('events');
+const path = require('path');
+
+const config = require('./config');
+const adblock = require('./adblock');
+const media = require('./media-sniffer');
+const debug = require('./debug');
+const { resolveInput, hostnameOf } = require('./urls');
+const { actionFor } = require('./shortcuts');
+
+let nextTabId = 1;
+
+// HTTPS-only mode: upgrade a plain http navigation when the site (or the
+// global default) asks for it.
+function upgradeToHttps(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:') return url;
+    if (adblock.shieldsFor(parsed.hostname).httpsOnly) {
+      parsed.protocol = 'https:';
+      return parsed.toString();
+    }
+  } catch (err) {
+    /* not a URL we can parse; leave it alone */
+  }
+  return url;
+}
+
+
+
+class TabManager extends EventEmitter {
+  constructor(win, options = {}) {
+    super();
+    this.win = win;
+    this.session = options.session;
+    this.incognito = !!options.incognito;
+    this.tor = !!options.tor;
+    this.sleepMs = Number(options.sleepMs) || 0;
+    this.sleepTimer = null;
+    this.chromeHeight = options.chromeHeight || config.DEFAULT_CHROME_HEIGHT;
+    this.tabs = new Map();
+    this.order = [];
+    this.activeId = null;
+    this.disposed = false;
+    this.videoFullscreen = false;
+    this.savedChromeHeight = this.chromeHeight;
+
+    this.boundLayout = () => this.layout();
+    for (const name of ['resize', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) {
+      win.on(name, this.boundLayout);
+    }
+    win.on('closed', () => this.dispose());
+  }
+
+  emitChange() {
+    if (this.disposed) return;
+    this.emit('changed');
+  }
+
+  create(options = {}) {
+    if (this.disposed) return null;
+    const startUrl = options.url || config.HOME_URL;
+    const id = nextTabId++;
+    const webPreferences = {
+      session: this.session,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
+      spellcheck: true,
+      backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required',
+      safeDialogs: true,
+      navigateOnDragDrop: false,
+    };
+    if (!this.tor) {
+      // The per-video download button lives in this preload.
+      webPreferences.preload = path.join(__dirname, '..', 'preload', 'tab-preload.js');
+    }
+    const view = new WebContentsView({ webPreferences });
+    try {
+      view.setBackgroundColor('#0F1218');
+    } catch (err) {
+      /* older builds may not support it; harmless */
+    }
+    // Fingerprint hardening: keep WebRTC from exposing a local address.
+    try {
+      const site = hostnameOf(startUrl);
+      if (adblock.shieldsFor(site).fingerprinting) {
+        view.webContents.setWebRTCIPHandlingPolicy('default_public_interface_only');
+      }
+    } catch (err) {
+      /* not fatal */
+    }
+
+    if (this.tor) {
+      try {
+        view.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+      } catch (err) {
+        /* not fatal */
+      }
+    }
+
+    const tab = {
+      id,
+      view,
+      webContents: view.webContents,
+      title: '',
+      url: startUrl,
+      host: hostnameOf(startUrl),
+      loading: true,
+      favicon: null,
+      error: null,
+    };
+
+    this.tabs.set(id, tab);
+    this.order.push(id);
+    this.wire(tab);
+    adblock.setSite(tab.webContents.id, startUrl);
+
+    if (options.activate !== false) {
+      this.activate(id);
+    } else {
+      this.layout();
+    }
+
+    this.load(tab, startUrl);
+    this.emitChange();
+    return tab;
+  }
+
+  load(tab, url) {
+    if (!tab || !url) return;
+    url = upgradeToHttps(url);
+    tab.error = null;
+    tab.loading = true;
+    tab.url = url;
+    tab.host = hostnameOf(url);
+    adblock.setSite(tab.webContents.id, url);
+    const promise = tab.webContents.loadURL(url);
+    if (promise && typeof promise.catch === 'function') {
+      promise.catch((err) => {
+        // did-fail-load carries the user-facing detail; this only stops an
+        // unhandled rejection when a load is aborted.
+        console.warn('[tabs] load rejected:', (err && err.message) || err);
+      });
+    }
+  }
+
+  wire(tab) {
+    const wc = tab.webContents;
+
+    debug.attach(wc, 'tab');
+
+    wc.on('page-title-updated', (event, title) => {
+      tab.title = String(title || '');
+      this.emitChange();
+    });
+
+    wc.on('did-start-loading', () => {
+      tab.loading = true;
+      this.emitChange();
+    });
+
+    wc.on('did-stop-loading', () => {
+      tab.loading = false;
+      this.emitChange();
+    });
+
+    wc.on('did-navigate', (event, url) => {
+      tab.url = url;
+      tab.host = hostnameOf(url);
+      adblock.setSite(wc.id, url);
+      this.emitChange();
+    });
+
+    wc.on('did-navigate-in-page', (event, url, isMainFrame) => {
+      if (!isMainFrame) return;
+      tab.url = url;
+      tab.host = hostnameOf(url);
+      adblock.setSite(wc.id, url);
+      this.emitChange();
+    });
+
+    wc.on('page-favicon-updated', (event, favicons) => {
+      tab.favicon = Array.isArray(favicons) && favicons.length ? favicons[0] : null;
+      this.emitChange();
+    });
+
+    wc.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (!isMainFrame) return;
+      if (errorCode === -3) return; // ERR_ABORTED: the user navigated away
+      tab.error = { code: errorCode, description: String(errorDescription || ''), url: validatedURL || tab.url };
+      tab.loading = false;
+      this.emit('load-error', tab, tab.error);
+      this.emitChange();
+    });
+
+    wc.on('render-process-gone', (event, details) => {
+      tab.error = { code: -1, description: 'render-process-gone: ' + (details && details.reason), url: tab.url };
+      tab.loading = false;
+      this.emit('load-error', tab, tab.error);
+      this.emitChange();
+    });
+
+    wc.on('will-navigate', (event, ...rest) => {
+      const details = rest[0];
+      const target = typeof details === 'string' ? details : details && details.url;
+      if (!target) return;
+      const upgraded = upgradeToHttps(target);
+      if (upgraded !== target) {
+        event.preventDefault();
+        this.load(tab, upgraded);
+      }
+    });
+
+    wc.on('enter-html-full-screen', () => this.setVideoFullscreen(true));
+    wc.on('leave-html-full-screen', () => this.setVideoFullscreen(false));
+
+    // Every window.open and target=_blank becomes a new tab.
+    wc.setWindowOpenHandler(({ url, disposition }) => {
+      if (url && !/^(javascript|data):/i.test(url)) {
+        this.create({ url, activate: disposition !== 'background-tab' });
+      }
+      return { action: 'deny' };
+    });
+
+    wc.on('context-menu', () => this.emit('page-context-menu', tab));
+
+    wc.on('before-input-event', (event, input) => {
+      const action = actionFor(input);
+      if (!action) return;
+      event.preventDefault();
+      this.emit('shortcut', action);
+    });
+
+    wc.on('destroyed', () => {
+      adblock.forgetSite(wc.id);
+      media.forget(wc.id);
+    });
+  }
+
+  setVideoFullscreen(on) {
+    if (this.videoFullscreen === on) return;
+    this.videoFullscreen = on;
+    if (on) {
+      this.savedChromeHeight = this.chromeHeight;
+    }
+    this.layout();
+    this.emitChange();
+  }
+
+  setChromeHeight(height) {
+    const value = Number(height);
+    if (!Number.isFinite(value) || value < 0 || value > 400) return;
+    if (Math.abs(value - this.chromeHeight) < 1) return;
+    this.chromeHeight = value;
+    if (!this.videoFullscreen) this.savedChromeHeight = value;
+    this.layout();
+  }
+
+  layout() {
+    if (this.disposed) return;
+    let size;
+    try {
+      size = this.win.getContentSize();
+    } catch (err) {
+      return;
+    }
+    const width = Math.max(0, size[0]);
+    const height = Math.max(0, size[1]);
+    const top = this.videoFullscreen ? 0 : this.chromeHeight;
+    const viewHeight = Math.max(0, height - top);
+
+    for (const tab of this.tabs.values()) {
+      const wc = tab.webContents;
+      if (!wc || wc.isDestroyed()) continue;
+      try {
+        tab.view.setBounds({ x: 0, y: top, width, height: viewHeight });
+      } catch (err) {
+        /* view already gone */
+      }
+    }
+  }
+
+  activate(id) {
+    if (this.disposed) return;
+    const tab = this.tabs.get(id);
+    if (!tab || this.activeId === id) return;
+
+    const previous = this.tabs.get(this.activeId);
+    if (previous && previous.webContents && !previous.webContents.isDestroyed()) {
+      try {
+        this.win.contentView.removeChildView(previous.view);
+      } catch (err) {
+        /* already detached */
+      }
+      try {
+        previous.view.setVisible(false);
+      } catch (err) {
+        /* ignore */
+      }
+    }
+
+    this.activeId = id;
+    try {
+      this.win.contentView.addChildView(tab.view);
+      tab.view.setVisible(true);
+    } catch (err) {
+      console.error('[tabs] could not attach the view:', err && err.message);
+    }
+    this.layout();
+    if (!tab.webContents.isDestroyed()) tab.webContents.focus();
+    this.emitChange();
+  }
+
+  close(id) {
+    if (this.disposed) return;
+    const tab = this.tabs.get(id);
+    if (!tab) return;
+
+    const index = this.order.indexOf(id);
+    const wasActive = this.activeId === id;
+    this.tabs.delete(id);
+    if (index !== -1) this.order.splice(index, 1);
+    adblock.forgetSite(tab.webContents.id);
+
+    if (wasActive) {
+      try {
+        this.win.contentView.removeChildView(tab.view);
+      } catch (err) {
+        /* already detached */
+      }
+      this.activeId = null;
+    }
+
+    try {
+      if (!tab.webContents.isDestroyed()) tab.webContents.close();
+    } catch (err) {
+      /* ignore */
+    }
+
+    if (this.order.length === 0) {
+      this.emit('empty');
+      this.emitChange();
+      return;
+    }
+
+    if (wasActive) {
+      const nextId = this.order[Math.min(Math.max(index, 0), this.order.length - 1)];
+      this.activate(nextId);
+    }
+    this.emitChange();
+  }
+
+  closeActive() {
+    if (this.activeId != null) this.close(this.activeId);
+  }
+
+  cycle(direction) {
+    if (this.order.length < 2 || this.activeId == null) return;
+    const index = this.order.indexOf(this.activeId);
+    const next = (index + direction + this.order.length) % this.order.length;
+    this.activate(this.order[next]);
+  }
+
+  active() {
+    return this.activeId == null ? null : this.tabs.get(this.activeId) || null;
+  }
+
+  navigate(input) {
+    const tab = this.active();
+    if (!tab) return { ok: false };
+    const resolved = resolveInput(input);
+    if (!resolved) return { ok: false };
+    this.load(tab, resolved.url);
+    return { ok: true, url: resolved.url, isSearch: resolved.isSearch };
+  }
+
+  nav(action) {
+    const tab = this.active();
+    if (!tab) return { ok: false };
+    const wc = tab.webContents;
+    try {
+      if (action === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+      else if (action === 'forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+      else if (action === 'reload') wc.reload();
+      else if (action === 'reload-hard') wc.reloadIgnoringCache();
+      else if (action === 'stop') wc.stop();
+      else if (action === 'home') this.load(tab, config.HOME_URL);
+      else return { ok: false };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+    return { ok: true };
+  }
+
+  retry() {
+    const tab = this.active();
+    if (!tab) return { ok: false };
+    const target = (tab.error && tab.error.url) || tab.url;
+    this.load(tab, target);
+    return { ok: true };
+  }
+
+  state() {
+    const activeTab = this.active();
+    const host = activeTab ? activeTab.host : '';
+    return {
+      incognito: this.incognito,
+      activeId: this.activeId,
+      videoFullscreen: this.videoFullscreen,
+      tabs: this.order.map((id) => {
+        const tab = this.tabs.get(id);
+        let canGoBack = false;
+        let canGoForward = false;
+        try {
+          canGoBack = tab.webContents.navigationHistory.canGoBack();
+          canGoForward = tab.webContents.navigationHistory.canGoForward();
+        } catch (err) {
+          /* webContents may be gone */
+        }
+        return {
+          id: tab.id,
+          title: tab.title,
+          url: tab.url,
+          host: tab.host,
+          favicon: tab.favicon,
+          loading: tab.loading,
+          error: tab.error,
+          active: tab.id === this.activeId,
+          canGoBack,
+          canGoForward,
+        };
+      }),
+      adblock: adblock.stateFor(host, activeTab && activeTab.webContents ? activeTab.webContents.id : null),
+    };
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const tab of this.tabs.values()) {
+      try {
+        if (!tab.webContents.isDestroyed()) tab.webContents.close();
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    this.tabs.clear();
+    this.order = [];
+    this.activeId = null;
+  }
+}
+
+module.exports = { TabManager };
+
+/* ---------- tab sleeping ----------
+ * A background tab nobody has looked at for a while gives its webContents back.
+ * The tab keeps its id, title, favicon, url and scroll position, so waking it is
+ * a fresh load of the same URL with the page where it was.
+ */
+
+function stubWebContents(tab, id) {
+  return {
+    id,
+    isDestroyed: () => true,
+    close: () => {},
+    focus: () => {},
+    executeJavaScript: () => Promise.resolve(0),
+    isCurrentlyAudible: () => false,
+    getURL: () => tab.url,
+    navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+  };
+}
+
+TabManager.prototype.startSleepTimer = function startSleepTimer() {
+  if (this.sleepTimer || !this.sleepMs) return;
+  this.sleepTimer = setInterval(() => {
+    if (this.disposed) return;
+    const now = Date.now();
+    for (const tab of this.tabs.values()) {
+      if (tab.sleeping || tab.id === this.activeId) continue;
+      if (now - (tab.lastActiveAt || now) < this.sleepMs) continue;
+      this.sleep(tab);
+    }
+  }, Math.max(5000, Math.min(20000, this.sleepMs)));
+};
+
+TabManager.prototype.sleep = function sleep(tab) {
+  if (!tab || tab.sleeping || tab.id === this.activeId) return;
+  const wc = tab.webContents;
+  if (!wc || wc.isDestroyed()) return;
+  try {
+    if (typeof wc.isCurrentlyAudible === 'function' && wc.isCurrentlyAudible()) return;
+  } catch (err) {
+    /* keep going */
+  }
+  const id = wc.id;
+  const finish = (scrollY) => {
+    tab.scrollY = Number(scrollY) || 0;
+    adblock.forgetSite(id);
+    media.forget(id);
+    try {
+      wc.close();
+    } catch (err) {
+      /* already gone */
+    }
+    tab.view = null;
+    tab.webContents = stubWebContents(tab, id);
+    tab.sleeping = true;
+    this.emitChange();
+  };
+  try {
+    wc.executeJavaScript('window.scrollY || 0', false)
+      .then((value) => finish(value))
+      .catch(() => finish(0));
+  } catch (err) {
+    finish(0);
+  }
+};
+
+TabManager.prototype.wake = function wake(tab) {
+  if (!tab || !tab.sleeping) return;
+  const webPreferences = {
+    session: this.session,
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    webviewTag: false,
+    spellcheck: true,
+    backgroundThrottling: false,
+    autoplayPolicy: 'no-user-gesture-required',
+    safeDialogs: true,
+    navigateOnDragDrop: false,
+  };
+  if (!this.tor) webPreferences.preload = path.join(__dirname, '..', 'preload', 'tab-preload.js');
+
+  const view = new WebContentsView({ webPreferences });
+  try {
+    view.setBackgroundColor('#0F1218');
+  } catch (err) {
+    /* ignore */
+  }
+  if (this.tor) {
+    try {
+      view.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
+    } catch (err) {
+      /* ignore */
+    }
+  }
+  tab.view = view;
+  tab.webContents = view.webContents;
+  tab.sleeping = false;
+  tab.lastActiveAt = Date.now();
+  this.wire(tab);
+  adblock.setSite(tab.webContents.id, tab.url);
+  const scrollY = Number(tab.scrollY) || 0;
+  if (scrollY) {
+    tab.webContents.once('did-finish-load', () => {
+      if (tab.webContents && !tab.webContents.isDestroyed()) {
+        tab.webContents.executeJavaScript('window.scrollTo(0,' + Math.round(scrollY) + ')', false).catch(() => {});
+      }
+    });
+  }
+  this.load(tab, tab.url);
+  this.emitChange();
+};
+
+const originalCreate = TabManager.prototype.create;
+TabManager.prototype.create = function create(options) {
+  const tab = originalCreate.call(this, options);
+  if (tab) tab.lastActiveAt = Date.now();
+  if (this.sleepMs) this.startSleepTimer();
+  return tab;
+};
+
+const originalActivate = TabManager.prototype.activate;
+TabManager.prototype.activate = function activate(id) {
+  const tab = this.tabs.get(id);
+  if (tab && tab.sleeping) this.wake(tab);
+  if (tab) tab.lastActiveAt = Date.now();
+  return originalActivate.call(this, id);
+};
+
+const originalNavigate = TabManager.prototype.navigate;
+TabManager.prototype.navigate = function navigate(input) {
+  const tab = this.active();
+  if (tab && tab.sleeping) this.wake(tab);
+  return originalNavigate.call(this, input);
+};
+
+const originalState = TabManager.prototype.state;
+TabManager.prototype.state = function state() {
+  const result = originalState.call(this);
+  let sleeping = 0;
+  for (const item of result.tabs) {
+    const tab = this.tabs.get(item.id);
+    item.sleeping = !!(tab && tab.sleeping);
+    if (item.sleeping) sleeping += 1;
+  }
+  result.sleepingCount = sleeping;
+  result.liveCount = result.tabs.length - sleeping;
+  return result;
+};

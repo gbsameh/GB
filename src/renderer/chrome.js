@@ -1,0 +1,534 @@
+'use strict';
+
+// The chrome UI: tab strip, toolbar, banners and the two panels.
+// It talks to the main process only through window.gb (see preload.js).
+
+const el = (id) => document.getElementById(id);
+
+const state = {
+  lang: 'ar',
+  dir: 'rtl',
+  strings: {},
+  incognito: false,
+  tor: false,
+  theme: null,
+  tabs: [],
+  activeId: null,
+  adblock: { ready: false, globalEnabled: true, allowed: false, blocked: 0, total: 0 },
+  downloads: { status: {}, dir: '' },
+  torStatus: { enabled: false, available: false },
+  quality: 'best',
+  jobs: [],
+  noticeAction: null,
+  update: { status: 'idle', version: '', ready: false },
+  updateNotice: '',
+  addressDirty: false,
+};
+
+const QUALITIES = ['best', '1080', '720', 'audio'];
+
+function t(key, vars) {
+  const value = key.split('.').reduce((acc, part) => (acc == null ? acc : acc[part]), state.strings);
+  let text = typeof value === 'string' ? value : key;
+  if (vars) {
+    for (const [name, replacement] of Object.entries(vars)) {
+      text = text.split('{' + name + '}').join(String(replacement));
+    }
+  }
+  return text;
+}
+
+function activeTab() {
+  return state.tabs.find((tab) => tab.id === state.activeId) || state.tabs.find((tab) => tab.active) || null;
+}
+
+/* ---------- theme and language ---------- */
+
+function applyTheme(theme) {
+  if (!theme || !theme.tokens) return;
+  state.theme = theme;
+  const root = document.documentElement;
+  for (const [name, value] of Object.entries(theme.tokens)) root.style.setProperty(name, value);
+  root.dataset.mode = theme.dark ? 'dark' : 'light';
+}
+
+function applyLanguage(payload) {
+  state.lang = payload.lang;
+  state.dir = payload.dir;
+  state.strings = payload.strings;
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.dir;
+  el('tabstrip').dir = state.dir;
+  for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
+  for (const node of document.querySelectorAll('[data-i18n-title]')) node.title = t(node.dataset.i18nTitle);
+  for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
+    node.placeholder = t(node.dataset.i18nPlaceholder);
+  }
+  renderTabs();
+  renderLanguageOptions();
+  renderAdblockControls();
+  renderTorControls();
+  renderQualityOptions();
+  renderJobs();
+  updateBanners();
+}
+
+/* ---------- tabs ---------- */
+
+function createTabNode(id) {
+  const node = document.createElement('div');
+  node.className = 'tab';
+  node.dataset.tabId = String(id);
+  node.setAttribute('role', 'tab');
+
+  const favicon = document.createElement('img');
+  favicon.className = 'favicon placeholder';
+  favicon.alt = '';
+
+  const title = document.createElement('span');
+  title.className = 'tab-title';
+
+  const sleepMark = document.createElement('span');
+  sleepMark.className = 'tab-sleep';
+  sleepMark.innerHTML = window.GBIcons.markup('sleep', { size: 12, stroke: 2 });
+  sleepMark.hidden = true;
+
+  const close = document.createElement('button');
+  close.className = 'tab-close';
+  close.innerHTML = window.GBIcons.markup('close', { size: 12, stroke: 2.2 });
+  close.addEventListener('click', (event) => {
+    event.stopPropagation();
+    window.gb.tabs.close(Number(node.dataset.tabId));
+  });
+
+  node.addEventListener('click', () => window.gb.tabs.activate(Number(node.dataset.tabId)));
+  node.addEventListener('auxclick', (event) => {
+    if (event.button === 1) window.gb.tabs.close(Number(node.dataset.tabId));
+  });
+
+  node.append(favicon, title, sleepMark, close);
+  return node;
+}
+
+function renderTabs() {
+  const container = el('tabs');
+  const seen = new Set();
+  for (const tab of state.tabs) {
+    seen.add(tab.id);
+    let node = container.querySelector('[data-tab-id="' + tab.id + '"]');
+    if (!node) {
+      node = createTabNode(tab.id);
+      container.appendChild(node);
+    }
+    node.classList.toggle('active', tab.id === state.activeId);
+    node.classList.toggle('loading', !!tab.loading);
+    node.classList.toggle('sleeping', !!tab.sleeping);
+    const sleepMark = node.querySelector('.tab-sleep');
+    if (sleepMark) sleepMark.hidden = !tab.sleeping;
+    node.title = tab.title || tab.url || '';
+
+    const title = node.querySelector('.tab-title');
+    const label = tab.title || tab.host || t('tabs.untitled');
+    if (title.textContent !== label) title.textContent = label;
+
+    const favicon = node.querySelector('.favicon');
+    if (tab.favicon && favicon.dataset.src !== tab.favicon) {
+      favicon.dataset.src = tab.favicon;
+      favicon.src = tab.favicon;
+      favicon.classList.remove('placeholder');
+    } else if (!tab.favicon && favicon.dataset.src) {
+      favicon.removeAttribute('src');
+      delete favicon.dataset.src;
+      favicon.classList.add('placeholder');
+    }
+  }
+  for (const node of Array.from(container.children)) {
+    if (!seen.has(Number(node.dataset.tabId))) node.remove();
+  }
+}
+
+/* ---------- toolbar ---------- */
+
+function updateToolbar() {
+  const tab = activeTab();
+  el('back').disabled = !tab || !tab.canGoBack;
+  el('forward').disabled = !tab || !tab.canGoForward;
+
+  const input = el('address');
+  if (!state.addressDirty) {
+    const url = tab ? tab.url : '';
+    input.value = url && url.startsWith('gb://start') ? '' : url;
+  }
+
+  const shield = el('shield');
+  const effective = state.adblock.effective || {};
+  const shieldsOn = !!(effective.ads !== undefined ? effective.ads : state.adblock.globalEnabled) && !state.adblock.allowed;
+  shield.classList.toggle('active', shieldsOn);
+  if (window.GBIcons) window.GBIcons.setState(shield, shieldsOn ? 'shieldOn' : 'shieldOff', shieldsOn, 18);
+  const count = el('shield-count');
+  const blockedInfo = state.adblock.blocked || {};
+  const blocked = typeof blockedInfo === 'number' ? blockedInfo : blockedInfo.total || 0;
+  count.hidden = !blocked;
+  count.textContent = blocked > 999 ? '999+' : String(blocked);
+
+  const saver = el('saver');
+  if (saver) {
+    const ds = state.adblock.dataSaver || {};
+    const show = !!ds.enabled && !ds.allowed;
+    saver.hidden = !show;
+    saver.title = t('saver.badge');
+    saver.setAttribute('aria-label', t('saver.badge'));
+  }
+
+  const badge = el('site-badge');
+  if (state.tor) {
+    badge.hidden = false;
+    badge.textContent = t('tor.badge');
+    badge.className = 'badge tor';
+  } else if (state.incognito) {
+    badge.hidden = false;
+    badge.textContent = t('private.badge');
+    badge.className = 'badge private';
+  } else {
+    badge.hidden = true;
+  }
+}
+
+function updateBanners() {
+  el('private-banner').hidden = !state.incognito;
+  el('tor-banner').hidden = !state.tor;
+}
+
+function showNotice(text, options = {}) {
+  const notice = el('notice');
+  el('notice-text').textContent = text;
+  const action = el('notice-action');
+  state.noticeAction = options.action || null;
+  if (options.actionLabel && state.noticeAction) {
+    action.hidden = false;
+    action.textContent = options.actionLabel;
+  } else {
+    action.hidden = true;
+  }
+  notice.hidden = false;
+  if (options.autoHideMs) {
+    setTimeout(() => {
+      if (el('notice-text').textContent === text) notice.hidden = true;
+    }, options.autoHideMs);
+  }
+}
+
+function applyUpdateState(update) {
+  if (!update) return;
+  state.update = update;
+  if (!update.ready) return;
+  const version = update.version || '';
+  if (state.updateNotice === version) return; // one notice per version
+  state.updateNotice = version;
+  showNotice(t('update.ready', { version }), {
+    actionLabel: t('update.restart'),
+    action: () => {
+      if (window.gb.updates) window.gb.updates.restart();
+    },
+  });
+}
+
+function hideNotice() {
+  el('notice').hidden = true;
+  state.noticeAction = null;
+}
+
+/* ---------- panels that live in the chrome ---------- */
+
+function renderLanguageOptions() {}
+function renderAdblockControls() {}
+function renderTorControls() {}
+
+function renderQualityOptions() {
+  const container = el('quality-options');
+  if (!container) return;
+  const options = [
+    { id: 'best', label: t('downloads.best') },
+    { id: '1080', label: t('downloads.p1080') },
+    { id: '720', label: t('downloads.p720') },
+    { id: 'audio', label: t('downloads.audio') },
+  ];
+  container.textContent = '';
+  for (const option of options) {
+    const node = document.createElement('button');
+    node.textContent = option.label;
+    node.className = state.quality === option.id ? 'selected' : '';
+    node.addEventListener('click', () => {
+      state.quality = option.id;
+      renderQualityOptions();
+    });
+    container.appendChild(node);
+  }
+}
+
+function renderJobs() {
+  const list = el('job-list');
+  if (!list) return;
+  list.textContent = '';
+  if (!state.jobs.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hint';
+    empty.textContent = t('downloads.title');
+    list.appendChild(empty);
+    return;
+  }
+  for (const job of state.jobs.slice(0, 10)) {
+    const row = document.createElement('div');
+    row.className = 'job' + (job.status === 'failed' ? ' failed' : '');
+    const text = document.createElement('div');
+    text.className = 'job-text';
+    const title = document.createElement('div');
+    title.className = 'job-title';
+    title.textContent = job.title || '';
+    const meta = document.createElement('div');
+    meta.className = 'job-meta';
+    meta.textContent = job.detail || '';
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const fill = document.createElement('span');
+    fill.style.width = Math.max(0, Math.min(100, job.percent || 0)) + '%';
+    bar.appendChild(fill);
+    text.append(title, meta, bar);
+    const actions = document.createElement('div');
+    actions.className = 'job-actions';
+    if (job.status === 'running' && job.jobId) {
+      const cancel = document.createElement('button');
+      cancel.className = 'btn';
+      cancel.textContent = t('downloads.cancel');
+      cancel.addEventListener('click', () => window.gb.downloads.cancel(job.jobId));
+      actions.appendChild(cancel);
+    }
+    row.append(text, actions);
+    list.appendChild(row);
+  }
+}
+
+function upsertJob(key, patch) {
+  let job = state.jobs.find((item) => item.key === key);
+  if (!job) {
+    job = { key, percent: 0, status: 'running', title: '', detail: '' };
+    state.jobs.unshift(job);
+  }
+  Object.assign(job, patch);
+  renderJobs();
+}
+
+function handleDownloadEvent(data) {
+  if (!data || !data.type) return;
+  if (data.type === 'started') {
+    upsertJob('job-' + data.jobId, { jobId: data.jobId, title: data.url, detail: t('downloads.preparing') });
+    openPanel('downloads');
+  } else if (data.type === 'progress') {
+    upsertJob('job-' + data.jobId, {
+      percent: typeof data.percent === 'number' ? data.percent : 0,
+      detail: data.phase === 'merge' ? t('downloads.merging') : (data.percent || 0) + '%',
+    });
+  } else if (data.type === 'done') {
+    upsertJob('job-' + data.jobId, {
+      percent: 100,
+      status: 'done',
+      detail: data.path ? t('downloads.savedTo', { path: data.path }) : t('downloads.done'),
+    });
+  } else if (data.type === 'cancelled') {
+    upsertJob('job-' + data.jobId, { status: 'cancelled', detail: t('downloads.cancelled') });
+  } else if (data.type === 'failed') {
+    upsertJob('job-' + data.jobId, { status: 'failed', detail: (data.message || '') });
+  } else if (data.type === 'browser-started') {
+    upsertJob('file-' + (data.path || data.filename), { title: data.filename, detail: t('downloads.preparing') });
+    openPanel('downloads');
+  } else if (data.type === 'browser-progress') {
+    upsertJob('file-' + (data.path || data.filename), { percent: data.percent || 0, detail: (data.percent || 0) + '%' });
+  } else if (data.type === 'browser-done' || data.type === 'browser-failed') {
+    upsertJob('file-' + (data.path || data.filename), {
+      percent: data.type === 'browser-done' ? 100 : 0,
+      status: data.type === 'browser-done' ? 'done' : 'failed',
+      detail: data.path || '',
+    });
+  }
+}
+
+function openPanel(name) {
+  const panels = { downloads: el('downloads-panel'), settings: el('settings-panel') };
+  for (const [key, node] of Object.entries(panels)) {
+    if (!node) continue;
+    node.hidden = key !== name ? true : node.hidden ? false : true;
+  }
+}
+
+/* ---------- state from main ---------- */
+
+function applyTabsState(payload) {
+  state.tabs = payload.tabs || [];
+  state.activeId = payload.activeId;
+  if (payload.adblock) state.adblock = payload.adblock;
+  renderTabs();
+  updateToolbar();
+  renderAdblockControls();
+}
+
+function reportHeight() {
+  const chromeNode = el('chrome');
+  let last = 0;
+  const send = () => {
+    const height = Math.round(chromeNode.getBoundingClientRect().height);
+    if (Math.abs(height - last) >= 1) {
+      last = height;
+      window.gb.setChromeHeight(height);
+    }
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(send).observe(chromeNode);
+  window.addEventListener('resize', send);
+  send();
+}
+
+function wire() {
+  el('new-tab').addEventListener('click', () => window.gb.tabs.create());
+  el('back').addEventListener('click', () => window.gb.tabs.nav('back'));
+  el('forward').addEventListener('click', () => window.gb.tabs.nav('forward'));
+  el('reload').addEventListener('click', () => window.gb.tabs.nav('reload'));
+
+  const address = el('address');
+  address.addEventListener('input', () => {
+    state.addressDirty = true;
+  });
+  address.addEventListener('blur', () => {
+    state.addressDirty = false;
+    updateToolbar();
+  });
+  address.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      state.addressDirty = false;
+      window.gb.tabs.navigate(address.value);
+      address.blur();
+    } else if (event.key === 'Escape') {
+      state.addressDirty = false;
+      address.blur();
+      updateToolbar();
+    }
+  });
+  address.addEventListener('focus', () => address.select());
+
+  el('shield').addEventListener('click', () => window.gb.shield.menu());
+  el('float-video').addEventListener('click', async () => {
+    const result = await window.gb.video.float();
+    if (result && !result.ok) {
+      const reason = result.reason;
+      showNotice(reason === 'stream' ? t('video.stream') : reason === 'no-video' ? t('video.noVideo') : t('video.failed'));
+    }
+  });
+  el('native-pip').addEventListener('click', async () => {
+    const result = await window.gb.video.nativePip();
+    if (result && !result.ok) {
+      showNotice(result.reason === 'unsupported' ? t('video.unsupported') : t('video.failed'));
+    }
+  });
+  el('media-download').addEventListener('click', () => {
+    openPanel('downloads');
+    window.gb.downloads.start('best');
+  });
+  el('downloads-toggle').addEventListener('click', () => openPanel('downloads'));
+  el('settings-toggle').addEventListener('click', () => window.gb.openSettings());
+  el('images-toggle').addEventListener('click', async () => {
+    const result = await window.gb.images.pick();
+    if (result && result.ok === false) showNotice(t('images.none'));
+  });
+  el('lang-toggle').addEventListener('click', () => {
+    window.gb.setLanguage(state.lang === 'ar' ? 'en' : 'ar');
+  });
+
+  for (const node of document.querySelectorAll('[data-win]')) {
+    node.addEventListener('click', () => window.gb.window.control(node.dataset.win));
+  }
+
+  el('notice-close').addEventListener('click', () => hideNotice());
+  el('notice-action').addEventListener('click', () => {
+    if (typeof state.noticeAction === 'function') state.noticeAction();
+  });
+  const saverBtn = el('saver');
+  if (saverBtn) {
+    saverBtn.addEventListener('click', () => {
+      const ds = state.adblock.dataSaver || {};
+      showNotice(t('saver.notice', { count: ds.blocked || 0 }), {
+        actionLabel: t('settings.saverAllow'),
+        action: () => {
+          hideNotice();
+          if (window.gb.saver) window.gb.saver.allowSite();
+        },
+      });
+    });
+  }
+
+  el('start-download').addEventListener('click', () => window.gb.downloads.start(state.quality));
+  el('open-folder').addEventListener('click', () => window.gb.downloads.openFolder());
+
+  window.gb.on.tabsState((payload) => applyTabsState(payload));
+  window.gb.on.updateState((update) => applyUpdateState(update));
+  window.gb.on.theme((theme) => applyTheme(theme));
+  window.gb.on.language((payload) => applyLanguage(payload));
+  window.gb.on.downloads((data) => handleDownloadEvent(data));
+  window.gb.on.notice((data) => {
+    if (!data) return;
+    if (data.kind === 'load-error') {
+      showNotice(t('notice.loadFailed', { desc: data.description || data.code || '' }), {
+        actionLabel: t('notice.retry'),
+        action: () => window.gb.tabs.retry(),
+      });
+      return;
+    }
+    showNotice([data.title, data.message].filter(Boolean).join(' '));
+  });
+  window.gb.on.focusAddress(() => {
+    address.focus();
+    address.select();
+  });
+}
+
+async function boot() {
+  let data = null;
+  try {
+    data = await window.gb.bootstrap();
+  } catch (err) {
+    data = null;
+  }
+  if (!data || data.ok === false) {
+    document.body.textContent = 'GB could not start.';
+    return;
+  }
+  state.lang = data.lang;
+  state.dir = data.dir;
+  state.strings = data.strings;
+  state.incognito = !!data.incognito;
+  state.tor = !!data.tor;
+  state.downloads = data.downloads || state.downloads;
+  applyTheme(data.theme);
+  applyLanguage({ lang: data.lang, dir: data.dir, strings: data.strings });
+  applyTabsState(data.tabs || { tabs: [], activeId: null, adblock: data.adblock });
+  updateBanners();
+  const dir = (data.downloads && data.downloads.dir) || '';
+  const hint = el('downloads-hint');
+  if (hint) hint.textContent = dir ? t('downloads.downloadsDir', { dir }) : '';
+  if (window.gb.updates) {
+    window.gb.updates
+      .state()
+      .then((result) => applyUpdateState(result && result.update))
+      .catch(() => {});
+  }
+  wire();
+  reportHeight();
+  window.GBIcons.render(document);
+  if (addressIsEmpty()) el('address').focus();
+}
+
+function addressIsEmpty() {
+  const address = el('address');
+  return address && !address.value;
+}
+
+boot().catch((err) => {
+  console.error('chrome boot failed', err && err.stack ? err.stack : err);
+});

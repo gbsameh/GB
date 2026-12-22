@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https: http:; connect-src 'none'; font-src 'self'"
+    />
+    <title>GB</title>
+    <link rel="stylesheet" href="chrome.css" />
+  </head>
+  <body>
+    <div id="chrome">
+      <div id="titlebar">
+        <div id="tabstrip">
+          <div id="tabs" role="tablist"></div>
+          <button id="new-tab" data-icon="newTab" class="icon-btn" data-i18n-title="tabs.new" aria-label="new tab">
+          </button>
+        </div>
+        <div id="drag-space"></div>
+        <div id="window-controls">
+          <button class="win-btn" data-win="minimize" data-icon="minimize" data-i18n-title="window.minimize" aria-label="minimize">
+          </button>
+          <button class="win-btn" data-win="maximize" data-icon="maximize" data-i18n-title="window.maximize" aria-label="maximize">
+          </button>
+          <button class="win-btn danger" data-win="close" data-icon="close" data-i18n-title="window.close" aria-label="close">
+          </button>
+        </div>
+      </div>
+
+      <div id="toolbar">
+        <div class="nav-group">
+          <button id="back" data-icon="back" class="icon-btn" data-i18n-title="nav.back" aria-label="back">
+          </button>
+          <button id="forward" data-icon="forward" class="icon-btn" data-i18n-title="nav.forward" aria-label="forward">
+          </button>
+          <button id="reload" data-icon="reload" class="icon-btn" data-i18n-title="nav.reload" aria-label="reload">
+          </button>
+        </div>
+
+        <div id="address-wrap">
+          <span id="site-badge" class="badge" hidden></span>
+          <input
+            id="address"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            data-i18n-placeholder="address.placeholder"
+          />
+        </div>
+
+        <div class="actions">
+          <button id="saver" class="icon-btn saver-btn" data-icon="saver" hidden aria-label="data saver"></button>
+          <span class="icon-slot">
+            <button id="shield" data-icon="shieldOn" class="icon-btn" data-i18n-title="shield.label" aria-label="blocking"></button>
+            <span id="shield-count" class="pill" hidden></span>
+          </span>
+          <button id="float-video" data-icon="pin" class="icon-btn" data-i18n-title="video.float" aria-label="floating video">
+          </button>
+          <button id="native-pip" data-icon="play" class="icon-btn" data-i18n-title="video.native" aria-label="picture in picture">
+          </button>
+          <button id="media-download" data-icon="download" class="icon-btn" data-i18n-title="downloads.bestOnPage" aria-label="download best video">
+          </button>
+          <button id="images-toggle" class="icon-btn" data-icon="image" data-i18n-title="images.saveAll" aria-label="save images"></button>
+          <button id="lang-toggle" class="icon-btn" data-icon="globe" data-i18n-title="lang.label" aria-label="language"></button>
+          <span class="icon-slot">
+            <button id="downloads-toggle" data-icon="downloads" class="icon-btn" data-i18n-title="downloads.title" aria-label="downloads"></button>
+            <span id="download-count" class="pill" hidden></span>
+          </span>
+          <button id="settings-toggle" data-icon="settings" class="icon-btn" data-i18n-title="settings.title" aria-label="settings">
+          </button>
+        </div>
+      </div>
+
+      <div id="banners">
+        <div id="private-banner" class="banner private" hidden>
+          <span class="banner-dot"></span>
+          <strong data-i18n="private.badge"></strong>
+          <span data-i18n="private.hint"></span>
+        </div>
+        <div id="tor-banner" class="banner tor" hidden>
+          <span class="banner-dot"></span>
+          <strong data-i18n="tor.badge"></strong>
+          <span data-i18n="tor.windowHint"></span>
+        </div>
+        <div id="notice" class="banner notice" hidden>
+          <span id="notice-text"></span>
+          <button id="notice-action" class="link-btn" hidden></button>
+          <button id="notice-close" class="link-btn" data-i18n="notice.dismiss"></button>
+        </div>
+      </div>
+
+      <section id="downloads-panel" class="panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="downloads.quality"></span>
+          <div id="quality-options" class="segmented"></div>
+          <button id="start-download" class="btn primary" data-i18n="downloads.start"></button>
+          <button id="open-folder" class="btn" data-i18n="downloads.openFolder"></button>
+        </div>
+        <div class="panel-row">
+          <span id="downloads-hint" class="hint"></span>
+        </div>
+        <div id="job-list" class="jobs"></div>
+      </section>
+
+      <section id="settings-panel" class="panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="settings.appearance"></span>
+          <div id="theme-options" class="swatches"></div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="settings.mode"></span>
+          <div id="mode-options" class="segmented"></div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="settings.language"></span>
+          <div id="language-options" class="segmented"></div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="shield.label"></span>
+          <div class="panel-controls">
+            <button id="adblock-global" class="toggle"></button>
+            <button id="adblock-site" class="toggle"></button>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="tor.label"></span>
+          <div class="panel-controls">
+            <button id="tor-toggle" class="toggle"></button>
+            <button id="tor-open" class="btn"></button>
+            <span id="tor-status" class="hint"></span>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="settings.downloadsFolder"></span>
+          <div class="panel-controls">
+            <span id="downloads-dir" class="hint mono"></span>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span id="about-line" class="hint"></span>
+        </div>
+        <div class="panel-row">
+          <span id="tor-legal" class="hint legal"></span>
+        </div>
+      </section>
+    </div>
+    <script src="icons.js"></script>
+    <script src="chrome.js"></script>
+  </body>
+</html>

@@ -1,0 +1,843 @@
+'use strict';
+
+// Every channel the preload is allowed to reach, and nothing else.
+
+const { app, ipcMain, BrowserWindow, Menu, dialog, shell, session } = require('electron');
+const path = require('path');
+
+const config = require('./config');
+const settings = require('./settings');
+const i18n = require('./i18n');
+const themes = require('./themes');
+const adblock = require('./adblock');
+const downloads = require('./downloads');
+const floating = require('./floating-video');
+const tor = require('./tor');
+const media = require('./media-sniffer');
+const browserWindows = require('./browser-window');
+const settingsWindow = require('./settings-window');
+const voiceNote = require('./voice-note');
+const imageSaver = require('./image-saver');
+const pickerWindow = require('./picker-window');
+const updater = require('./updater');
+
+function entryOf(event) {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return browserWindows.entryOfWindow(win);
+}
+
+function activeContentsId(entry) {
+  const tab = entry.tabs.active();
+  return tab && tab.webContents && !tab.webContents.isDestroyed() ? tab.webContents.id : null;
+}
+
+function activeHost(entry) {
+  const tab = entry.tabs.active();
+  return tab ? tab.host : '';
+}
+
+function bootstrapFor(entry) {
+  const lang = i18n.current();
+  const state = entry.tabs.state();
+  return {
+    ok: true,
+    appName: config.APP_NAME,
+    version: config.VERSION,
+    platform: process.platform,
+    lang,
+    dir: lang === 'ar' ? 'rtl' : 'ltr',
+    strings: i18n.stringsFor(lang),
+    incognito: entry.incognito,
+    tor: entry.tor,
+    theme: themes.payload(),
+    tabs: state,
+    adblock: adblock.stateFor(activeHost(entry), activeContentsId(entry)),
+    downloads: { status: downloads.status(), dir: downloads.downloadsDir() },
+    torStatus: Object.assign({ enabled: settings.get('tor.enabled') === true }, tor.status()),
+    window: { maximized: entry.win.isMaximized() },
+  };
+}
+
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (event, payload) => {
+    try {
+      return await fn(event, payload || {});
+    } catch (err) {
+      console.error('[ipc] ' + channel + ' failed:', err && err.stack ? err.stack : err);
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+}
+
+function register() {
+  handle('app:bootstrap', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    return bootstrapFor(entry);
+  });
+
+  handle('app:state', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    return { ok: true, tabs: entry.tabs.state(), theme: themes.payload() };
+  });
+
+  handle('app:set-language', (event, payload) => {
+    const lang = payload.lang === 'en' ? 'en' : 'ar';
+    settings.setLanguage(lang);
+    browserWindows.broadcastLanguage();
+    return { ok: true, lang };
+  });
+
+  handle('app:set-theme', (event, payload) => {
+    const id = themes.setActive(String(payload.id || ''));
+    return { ok: true, id, theme: browserWindows.broadcastTheme() };
+  });
+
+  handle('app:set-mode', (event, payload) => {
+    const mode = themes.setMode(String(payload.mode || 'dark'));
+    return { ok: true, mode, theme: browserWindows.broadcastTheme() };
+  });
+
+  handle('theme:active', () => ({ ok: true, theme: themes.payload() }));
+
+  handle('chrome:set-height', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    entry.tabs.setChromeHeight(payload.height);
+    return { ok: true };
+  });
+
+  handle('win:control', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const win = entry.win;
+    if (payload.action === 'minimize') win.minimize();
+    else if (payload.action === 'maximize') {
+      if (win.isMaximized()) win.unmaximize();
+      else win.maximize();
+    } else if (payload.action === 'close') win.close();
+    else return { ok: false, error: 'unknown-action' };
+    return { ok: true, maximized: win.isMaximized() };
+  });
+
+  handle('win:new-private', () => {
+    browserWindows.createBrowserWindow({ incognito: true });
+    return { ok: true };
+  });
+
+  registerTabs();
+  registerOverlay();
+  registerSettings();
+  registerTools();
+  registerImages();
+  registerAdblock();
+  registerDownloads();
+  registerVideo();
+  registerTor();
+  registerPlayer();
+}
+
+module.exports = { register, handle, entryOf, activeHost, bootstrapFor };
+
+const QUALITY_ITEMS = [
+  { quality: 'best', key: 'downloads.best' },
+  { quality: '1080', key: 'downloads.p1080' },
+  { quality: '720', key: 'downloads.p720' },
+  { quality: 'audio', key: 'downloads.audio' },
+];
+
+const YOUTUBE_HOST_RE = /(^|[.])+(youtube[.]com|youtu[.]be|youtube-nocookie[.]com)$/i;
+
+function chooseSource(entry) {
+  const tab = entry.tabs.active();
+  const pageUrl = tab ? tab.url : '';
+  const host = tab ? tab.host : '';
+  const candidate = tab ? media.best(tab.webContents.id) : null;
+  if (candidate && !YOUTUBE_HOST_RE.test(host)) {
+    return { url: candidate.url, source: 'stream', size: candidate.size || 0 };
+  }
+  return { url: pageUrl, source: 'page' };
+}
+
+function notifyDownloadError(entry, result) {
+  browserWindows.send(entry, 'app:notice', {
+    kind: 'download-error',
+    title: result.title || '',
+    message: result.message || result.code || '',
+  });
+}
+
+function startDownloadFor(entry, quality, explicitUrl) {
+  if (entry.tor) {
+    const blocked = { ok: false, code: 'TOR_DOWNLOAD_DISABLED', message: i18n.t('tor.downloadsDisabled') };
+    notifyDownloadError(entry, blocked);
+    return blocked;
+  }
+  const source = explicitUrl ? { url: explicitUrl, source: 'page' } : chooseSource(entry);
+  const emit = (data) => browserWindows.send(entry, 'downloads:event', data);
+  const result = downloads.start({ url: source.url, quality }, emit);
+  if (!result.ok) notifyDownloadError(entry, result);
+  return Object.assign({ source: source.source, url: source.url }, result);
+}
+
+function registerTabs() {
+  handle('tabs:create', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tab = entry.tabs.create({ url: payload.url });
+    return { ok: true, id: tab ? tab.id : null };
+  });
+
+  handle('tabs:close', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    entry.tabs.close(Number(payload.id));
+    return { ok: true };
+  });
+
+  handle('tabs:activate', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    entry.tabs.activate(Number(payload.id));
+    return { ok: true };
+  });
+
+  handle('tabs:navigate', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.navigate(String(payload.input || ''));
+  });
+
+  handle('tabs:nav', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.nav(String(payload.action || ''));
+  });
+
+  handle('tabs:retry', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.retry();
+  });
+}
+
+function registerAdblock() {
+  handle('adblock:state', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return { ok: true, adblock: adblock.stateFor(activeHost(entry), activeContentsId(entry)) };
+  });
+
+  handle('adblock:toggle-site', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const state = adblock.toggleSite(activeHost(entry));
+    entry.tabs.nav('reload');
+    return { ok: true, adblock: state };
+  });
+
+  handle('update:state', () => ({ ok: true, update: updater.status() }));
+
+  handle('update:restart', () => updater.restart());
+
+  handle('saver:toggle', (event, payload) => {
+    settings.set('dataSaver', !!payload.enabled);
+    const entry = entryOf(event);
+    if (entry) entry.tabs.nav('reload');
+    return { ok: true, enabled: settings.get('dataSaver') === true };
+  });
+
+  handle('saver:allow-site', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false };
+    adblock.setSaverAllow(tab.webContents.id, true);
+    entry.tabs.nav('reload');
+    return { ok: true };
+  });
+
+  handle('adblock:toggle-global', (event, payload) => {
+    const entry = entryOf(event);
+    const state = adblock.toggleGlobal(!!payload.enabled);
+    if (entry) entry.tabs.nav('reload');
+    browserWindows.broadcastAdblock();
+    return { ok: true, adblock: state };
+  });
+}
+
+function registerDownloads() {
+  handle('downloads:status', (event) => {
+    const entry = entryOf(event);
+    return { ok: true, status: downloads.status(), disabled: !!(entry && entry.tor) };
+  });
+
+  handle('downloads:start', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    return startDownloadFor(entry, payload.quality, payload.url ? String(payload.url) : '');
+  });
+
+  handle('downloads:cancel', (event, payload) => ({
+    ok: true,
+    result: downloads.cancel(Number(payload.jobId)),
+  }));
+
+  handle('downloads:open-folder', async () => {
+    const dir = downloads.downloadsDir();
+    const error = await shell.openPath(dir);
+    return { ok: !error, error: error || null, dir };
+  });
+}
+
+function registerVideo() {
+  handle('video:float', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false, reason: 'no-video' };
+    return floating.openFloating(tab.webContents);
+  });
+
+  handle('video:native-pip', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false, reason: 'no-video' };
+    return floating.nativePictureInPicture(tab.webContents);
+  });
+}
+
+function registerTor() {
+  handle('tor:status', async (event, payload) => {
+    const enabled = settings.get('tor.enabled') === true;
+    const available = enabled ? await tor.isAvailable(!!payload.force) : false;
+    return { ok: true, enabled, available, host: tor.TOR_HOST, port: tor.TOR_PORT };
+  });
+
+  handle('tor:set-enabled', async (event, payload) => {
+    const enabled = !!payload.enabled;
+    settings.set('tor.enabled', enabled);
+    const available = enabled ? await tor.isAvailable(true) : false;
+    return { ok: true, enabled, available };
+  });
+
+  handle('tor:open', async () => {
+    if (settings.get('tor.enabled') !== true) {
+      return {
+        ok: false,
+        code: 'TOR_DISABLED',
+        title: i18n.t('tor.unavailableTitle'),
+        message: i18n.t('tor.disabledBody'),
+      };
+    }
+    const available = await tor.isAvailable(true);
+    if (!available) {
+      return {
+        ok: false,
+        code: 'TOR_UNAVAILABLE',
+        title: i18n.t('tor.unavailableTitle'),
+        message: i18n.t('tor.unavailableBody'),
+      };
+    }
+    await browserWindows.createBrowserWindow({ tor: true });
+    return { ok: true };
+  });
+}
+
+function registerPlayer() {
+  handle('player:close', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !win.isDestroyed()) win.close();
+    return { ok: true };
+  });
+
+  handle('player:theme', () => ({ ok: true, theme: themes.payload() }));
+}
+
+// Channels used by the page content script (tab-preload.js). The sender must be
+// one of our own tab webContents, so a random page cannot drive them.
+function registerOverlay() {
+  handle('overlay:theme', (event) => {
+    if (!browserWindows.entryOfWebContents(event.sender)) return { ok: false };
+    const theme = themes.payload();
+    return { ok: true, tokens: theme.tokens, dark: theme.dark };
+  });
+
+  handle('overlay:menu', (event) => {
+    const entry = browserWindows.entryOfWebContents(event.sender);
+    if (!entry) return { ok: false };
+    if (entry.tor) return { ok: false, code: 'TOR_DOWNLOAD_DISABLED' };
+    const source = chooseSource(entry);
+    const label = i18n.t('downloads.source') + ': ' + i18n.t(source.source === 'stream' ? 'downloads.sourceStream' : 'downloads.sourcePage');
+    const template = [
+      { label, enabled: false },
+      { type: 'separator' },
+      ...QUALITY_ITEMS.map((item) => ({
+        label: i18n.t(item.key),
+        click: () => startDownloadFor(entry, item.quality),
+      })),
+    ];
+    Menu.buildFromTemplate(template).popup({ window: entry.win });
+    return { ok: true, source: source.source };
+  });
+
+  handle('overlay:best', (event) => {
+    const entry = browserWindows.entryOfWebContents(event.sender);
+    if (!entry) return { ok: false };
+    return startDownloadFor(entry, 'best');
+  });
+}
+
+const LICENSES = [
+  { name: 'Electron', license: 'MIT' },
+  { name: '@ghostery/adblocker-electron', license: 'MPL-2.0' },
+  { name: 'EasyList (bundled filter list)', license: 'CC BY-SA 3.0 / GPLv3' },
+  { name: 'EasyPrivacy (bundled filter list)', license: 'GPLv3 / CC BY-SA 3.0' },
+  { name: 'yt-dlp (not bundled, put in bin/)', license: 'Unlicense' },
+  { name: 'FFmpeg (not bundled, put in bin/)', license: 'LGPL-2.1+ / GPLv2+' },
+];
+
+function perfStats() {
+  let memoryKB = 0;
+  try {
+    for (const metric of app.getAppMetrics()) {
+      memoryKB += (metric.memory && metric.memory.workingSetSize) || 0;
+    }
+  } catch (err) {
+    /* metrics are best effort */
+  }
+  let live = 0;
+  let sleeping = 0;
+  for (const entry of browserWindows.windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    const tabState = entry.tabs.state();
+    live += tabState.liveCount || 0;
+    sleeping += tabState.sleepingCount || 0;
+  }
+  return {
+    memoryMB: Math.round(memoryKB / 1024),
+    live: live,
+    sleeping: sleeping,
+    downloaded: downloads.sessionBytes(),
+    saverBlocked: adblock.saverStats().blocked,
+  };
+}
+
+function openerEntry() {
+  const id = settingsWindow.openerId();
+  if (id != null && browserWindows.windows.has(id)) return browserWindows.windows.get(id);
+  return browserWindows.firstWindow();
+}
+
+function settingsPayload() {
+  const opener = openerEntry();
+  const tab = opener ? opener.tabs.active() : null;
+  const host = tab ? tab.host : '';
+  const lang = i18n.current();
+  return {
+    ok: true,
+    version: config.VERSION,
+    appName: config.APP_NAME,
+    lang,
+    dir: lang === 'ar' ? 'rtl' : 'ltr',
+    strings: i18n.stringsFor(lang),
+    settings: settings.all(),
+    themes: themes.list(),
+    wallpapers: themes.wallpapers(),
+    theme: themes.payload(),
+    site: adblock.stateFor(host),
+    downloads: downloads.history(),
+    downloadsStatus: downloads.status(),
+    torStatus: Object.assign({ enabled: settings.get('tor.enabled') === true }, tor.status()),
+    voiceNote: voiceNote.status(),
+    perf: perfStats(),
+    licenses: LICENSES,
+  };
+}
+
+async function clearBrowsingData(options) {
+  const range = options.range === 'hour' || options.range === 'day' || options.range === 'week' ? options.range : 'all';
+  const spans = { hour: 3600 * 1000, day: 24 * 3600 * 1000, week: 7 * 24 * 3600 * 1000 };
+  const cutoff = range === 'all' ? 0 : Date.now() - spans[range];
+  const sessions = new Set([session.defaultSession]);
+  for (const entry of browserWindows.windows.values()) {
+    if (entry.session) sessions.add(entry.session);
+  }
+  const result = { cookies: 0, cache: false, storage: false, downloads: false };
+  for (const ses of sessions) {
+    if (options.cookies) {
+      try {
+        const cookies = await ses.cookies.get({});
+        for (const cookie of cookies) {
+          const created = Number(cookie.creationDate) * 1000 || 0;
+          if (cutoff && created && created < cutoff) continue;
+          const scheme = cookie.secure ? 'https' : 'http';
+          const domain = String(cookie.domain || '').replace(/^\./, '');
+          const url = scheme + '://' + domain + (cookie.path || '/');
+          try {
+            await ses.cookies.remove(url, cookie.name);
+            result.cookies += 1;
+          } catch (err) {
+            /* a cookie we cannot address is skipped */
+          }
+        }
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    if (options.cache) {
+      try {
+        await ses.clearCache();
+        result.cache = true;
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    if (options.siteSettings) {
+      try {
+        await ses.clearStorageData({
+          storages: ['localstorage', 'indexdb', 'websql', 'serviceworkers', 'cachestorage', 'shadercache', 'filesystem', 'appcache'],
+        });
+        result.storage = true;
+      } catch (err) {
+        /* ignore */
+      }
+    }
+  }
+  if (options.downloadsList) {
+    settings.set('downloads.history', []);
+    result.downloads = true;
+  }
+  return result;
+}
+
+function registerSettings() {
+  handle('settings:open', (event) => {
+    const entry = entryOf(event);
+    settingsWindow.open(entry);
+    return { ok: true };
+  });
+
+  handle('settings:load', () => settingsPayload());
+
+  handle('settings:set', (event, payload) => {
+    const key = String(payload.key || '');
+    const value = payload.value;
+    if (key === 'theme') themes.setActive(String(value));
+    else if (key === 'mode') themes.setMode(String(value));
+    else if (key === 'language') settings.setLanguage(value === 'en' ? 'en' : 'ar');
+    else if (key) settings.set(key, value);
+
+    if (key === 'theme' || key === 'mode' || key === 'wallpaperPath') {
+      const themePayload = browserWindows.broadcastTheme();
+      floating.broadcastTheme(themePayload);
+      settingsWindow.broadcastTheme(themePayload);
+    }
+    if (key === 'language') {
+      const langPayload = browserWindows.broadcastLanguage();
+      settingsWindow.broadcastLanguage(langPayload);
+    }
+    return { ok: true, settings: settings.all(), theme: themes.payload() };
+  });
+
+  handle('settings:set-site', (event, payload) => {
+    const state = adblock.setOverride(String(payload.origin || ''), String(payload.key || ''), payload.value);
+    browserWindows.broadcastAdblock();
+    return { ok: true, site: state };
+  });
+
+  handle('settings:clear-site', (event, payload) => {
+    const state = adblock.clearOverride(String(payload.origin || ''));
+    browserWindows.broadcastAdblock();
+    return { ok: true, site: state };
+  });
+}
+
+function registerTools() {
+  handle('settings:pick-wallpaper', async () => {
+    const win = settingsWindow.current();
+    const result = await dialog.showOpenDialog(win || undefined, {
+      title: i18n.t('settings.pickWallpaper'),
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'] }],
+    });
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    settings.set('wallpaperPath', result.filePaths[0]);
+    const themePayload = browserWindows.broadcastTheme();
+    settingsWindow.broadcastTheme(themePayload);
+    return { ok: true, path: result.filePaths[0], settings: settings.all() };
+  });
+
+  handle('settings:clear-wallpaper', () => {
+    settings.set('wallpaperPath', '');
+    const themePayload = browserWindows.broadcastTheme();
+    settingsWindow.broadcastTheme(themePayload);
+    return { ok: true, settings: settings.all() };
+  });
+
+  handle('settings:pick-download-folder', async () => {
+    const win = settingsWindow.current();
+    const result = await dialog.showOpenDialog(win || undefined, {
+      title: i18n.t('settings.pickDownloadFolder'),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    settings.set('downloads.dir', result.filePaths[0]);
+    return { ok: true, dir: result.filePaths[0], settings: settings.all() };
+  });
+
+  handle('settings:clear-data', async (event, payload) => {
+    const result = await clearBrowsingData({
+      cookies: !!payload.cookies,
+      cache: !!payload.cache,
+      siteSettings: !!payload.siteSettings,
+      downloadsList: !!payload.downloadsList,
+      range: payload.range,
+    });
+    return { ok: true, result, settings: settings.all(), downloads: downloads.history() };
+  });
+
+  handle('settings:download-list', () => ({ ok: true, downloads: downloads.history() }));
+
+  handle('settings:download-open', async (event, payload) => {
+    const error = await shell.openPath(String(payload.path || ''));
+    return { ok: !error, error: error || null };
+  });
+
+  handle('settings:download-show', (event, payload) => {
+    shell.showItemInFolder(String(payload.path || ''));
+    return { ok: true };
+  });
+
+  handle('settings:download-remove', (event, payload) => {
+    const list = downloads.removeHistory(String(payload.path || ''));
+    return { ok: true, downloads: list };
+  });
+
+  handle('settings:open-folder', async (event, payload) => {
+    const target = String(payload.path || downloads.downloadsDir());
+    const error = await shell.openPath(target);
+    return { ok: !error, error: error || null };
+  });
+
+  handle('settings:reset', () => {
+    settings.reset();
+    themes.applyThemeSource();
+    const themePayload = browserWindows.broadcastTheme();
+    floating.broadcastTheme(themePayload);
+    settingsWindow.broadcastTheme(themePayload);
+    const langPayload = browserWindows.broadcastLanguage();
+    settingsWindow.broadcastLanguage(langPayload);
+    return settingsPayload();
+  });
+
+  handle('settings:close', () => {
+    settingsWindow.close();
+    return { ok: true };
+  });
+
+  handle('voicenote:status', () => ({ ok: true, status: voiceNote.status() }));
+
+  handle('voicenote:pick', async () => {
+    const win = settingsWindow.current();
+    const result = await dialog.showOpenDialog(win || undefined, {
+      title: i18n.t('voiceNote.pick'),
+      properties: ['openFile'],
+      filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'webm', 'mp4'] }],
+    });
+    if (result.canceled || !result.filePaths.length) return { ok: false, canceled: true };
+    return { ok: true, path: result.filePaths[0] };
+  });
+
+  handle('voicenote:convert', (event, payload) => {
+    const sender = settingsWindow.current();
+    const emit = (data) => {
+      if (!sender || sender.isDestroyed()) return;
+      try {
+        sender.webContents.send('voicenote:event', data);
+      } catch (err) {
+        /* window closed */
+      }
+    };
+    return voiceNote.convert(String(payload.input || ''), emit);
+  });
+
+  handle('voicenote:cancel', (event, payload) => ({ ok: true, result: voiceNote.cancel(Number(payload.jobId)) }));
+
+  ipcMain.on('tab:config', (event) => {
+    try {
+      const entry = browserWindows.entryOfWebContents(event.sender);
+      const themePayload = themes.payload();
+      if (!entry) {
+        event.returnValue = { tokens: themePayload.tokens, fingerprinting: false, httpsOnly: false };
+        return;
+      }
+      let host = '';
+      for (const tab of entry.tabs.tabs.values()) {
+        if (tab.webContents === event.sender) host = tab.host;
+      }
+      const shields = adblock.shieldsFor(host);
+      event.returnValue = {
+        tokens: themePayload.tokens,
+        fingerprinting: shields.fingerprinting,
+        httpsOnly: shields.httpsOnly,
+      };
+    } catch (err) {
+      event.returnValue = { tokens: {}, fingerprinting: false, httpsOnly: false };
+    }
+  });
+
+  ipcMain.on('overlay:audio', (event, payload) => {
+    try {
+      const entry = browserWindows.entryOfWebContents(event.sender);
+      if (!entry || !payload || typeof payload.src !== 'string') return;
+      if (!/^https?:/i.test(payload.src)) return;
+      media.recordManual(event.sender.id, payload.src, 'audio');
+    } catch (err) {
+      /* ignore */
+    }
+  });
+
+  handle('shield:menu', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tab = entry.tabs.active();
+    const host = tab ? tab.host : '';
+    const state = adblock.stateFor(host);
+    const origin = state.origin || (host ? 'https://' + host : '');
+    const toggle = (key, labelKey) => ({
+      label: i18n.t(labelKey),
+      type: 'checkbox',
+      checked: !!state.effective[key],
+      enabled: !!origin,
+      click: () => {
+        adblock.setOverride(origin, key, !state.effective[key]);
+        entry.tabs.nav('reload');
+        browserWindows.broadcastAdblock();
+      },
+    });
+    const template = [
+      { label: i18n.t('shield.blockedCount', { n: state.blocked.total }), enabled: false },
+      { type: 'separator' },
+      toggle('ads', 'shields.ads'),
+      toggle('trackers', 'shields.trackers'),
+      toggle('thirdPartyCookies', 'shields.thirdPartyCookies'),
+      toggle('fingerprinting', 'shields.fingerprinting'),
+      toggle('httpsOnly', 'shields.httpsOnly'),
+      { type: 'separator' },
+      {
+        label: i18n.t('shield.resetSite'),
+        enabled: !!state.override,
+        click: () => {
+          adblock.clearOverride(origin);
+          entry.tabs.nav('reload');
+          browserWindows.broadcastAdblock();
+        },
+      },
+      { label: i18n.t('settings.open'), click: () => settingsWindow.open(entry) },
+    ];
+    Menu.buildFromTemplate(template).popup({ window: entry.win });
+    return { ok: true };
+  });
+}
+
+// Image saving: the toolbar button opens the picker, the page context menu can
+// save everything at once. Everything reads the DOM the page already loaded.
+function registerImages() {
+  handle('images:pick', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, code: 'NO_WINDOW' };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false, code: 'NO_TAB' };
+    pickerWindow.open(entry);
+    return { ok: true };
+  });
+
+  handle('images:save-all', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, code: 'NO_WINDOW' };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false, code: 'NO_TAB' };
+    if (entry.tor) return { ok: false, code: 'TOR_DOWNLOAD_DISABLED', message: i18n.t('tor.downloadsDisabled') };
+    const result = await imageSaver.save(entry, tab.webContents, {});
+    return result;
+  });
+
+  handle('images:cancel', (event) => {
+    const entry = entryOf(event);
+    const tab = entry ? entry.tabs.active() : null;
+    if (!tab) return { ok: false };
+    return imageSaver.cancel(tab.webContents.id);
+  });
+
+  handle('images:state', (event) => {
+    const entry = entryOf(event);
+    const tab = entry ? entry.tabs.active() : null;
+    if (!tab) return { ok: false };
+    return { ok: true, state: imageSaver.stateFor(tab.webContents.id) };
+  });
+
+  handle('picker:load', async () => {
+    const opener = pickerWindow.context();
+    const entry = opener.windowId != null ? browserWindows.windows.get(opener.windowId) : null;
+    if (!entry) return { ok: false, code: 'NO_WINDOW' };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false, code: 'NO_TAB' };
+    const collected = await imageSaver.collect(tab.webContents);
+    const lang = i18n.current();
+    const allOptions = settings.get('images.picker') || {};
+    return {
+      ok: true,
+      images: collected.images || [],
+      skipped: collected.skipped || {},
+      host: tab.host,
+      folder: imageSaver.baseDir(),
+      options: allOptions[tab.host] || {},
+      theme: themes.payload(),
+      lang,
+      dir: lang === 'ar' ? 'rtl' : 'ltr',
+      strings: i18n.stringsFor(lang),
+    };
+  });
+
+  handle('picker:save', (event, payload) => {
+    const opener = pickerWindow.context();
+    const entry = opener.windowId != null ? browserWindows.windows.get(opener.windowId) : null;
+    if (!entry) return { ok: false, code: 'NO_WINDOW' };
+    const tab = entry.tabs.active();
+    if (!tab) return { ok: false, code: 'NO_TAB' };
+    if (entry.tor) return { ok: false, code: 'TOR_DOWNLOAD_DISABLED', message: i18n.t('tor.downloadsDisabled') };
+    const urls = Array.isArray(payload.urls) ? payload.urls : [];
+    return imageSaver.saveSelection(entry, tab.webContents, urls);
+  });
+
+  handle('picker:open-image', (event, payload) => {
+    const opener = pickerWindow.context();
+    const entry = opener.windowId != null ? browserWindows.windows.get(opener.windowId) : null;
+    if (!entry) return { ok: false };
+    const url = String(payload.url || '');
+    if (!/^https?:/i.test(url)) return { ok: false };
+    entry.tabs.create({ url });
+    return { ok: true };
+  });
+
+  handle('picker:remember', (event, payload) => {
+    const host = String(payload.host || '');
+    if (!host) return { ok: false };
+    const all = Object.assign({}, settings.get('images.picker') || {});
+    all[host] = {
+      minWidth: Number(payload.minWidth) || 0,
+      minHeight: Number(payload.minHeight) || 0,
+      sort: String(payload.sort || 'none'),
+    };
+    settings.set('images.picker', all);
+    return { ok: true };
+  });
+
+  handle('picker:close', () => {
+    pickerWindow.close();
+    return { ok: true };
+  });
+}

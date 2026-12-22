@@ -1,0 +1,27 @@
+'use strict';
+
+// Keyboard shortcuts, handled in the main process so they work the same
+// whether focus is inside the chrome UI or inside a page.
+
+function actionFor(input) {
+  if (!input || input.type !== 'keyDown') return null;
+  const key = String(input.key || '').toLowerCase();
+  const ctrl = !!input.control || !!input.meta;
+  const shift = !!input.shift;
+
+  if (ctrl && !shift && key === 't') return 'new-tab';
+  if (ctrl && !shift && key === 'w') return 'close-tab';
+  if (ctrl && shift && key === 'n') return 'new-private';
+  if (ctrl && !shift && key === 'l') return 'focus-address';
+  if (ctrl && !shift && key === 'r') return 'reload';
+  if (ctrl && shift && key === 'r') return 'reload-hard';
+  if (key === 'f5') return 'reload';
+  if (key === 'escape') return 'stop';
+  if (input.alt && key === 'arrowleft') return 'back';
+  if (input.alt && key === 'arrowright') return 'forward';
+  if (ctrl && key === 'tab') return shift ? 'prev-tab' : 'next-tab';
+  if (key === 'f12') return 'devtools';
+  return null;
+}
+
+module.exports = { actionFor };
