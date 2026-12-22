@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src *; img-src * data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>GB</title>
+    <style>
+      :root {
+        --bg: #0b0d12; --surface: rgba(16, 20, 27, 0.82); --border: #2a3441;
+        --text: #e8eef2; --text-muted: #93a1ae; --accent: #3ddc97;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); }
+      body {
+        font-family: "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+        color: var(--text);
+      }
+      video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+      /* The bar floats over the video and only takes the mouse when it is shown. */
+      .bar {
+        position: absolute; top: 0; left: 0; right: 0; height: 34px;
+        display: flex; align-items: center; gap: 8px; padding: 0 8px;
+        background: linear-gradient(to bottom, var(--surface), transparent);
+        opacity: 0; transition: opacity 120ms ease; -webkit-app-region: drag;
+      }
+      body:hover .bar, .bar:focus-within { opacity: 1; }
+      .bar .title {
+        flex: 1 1 auto; min-width: 0; font-size: 12px; color: var(--text-muted);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .close {
+        flex: 0 0 auto; display: grid; place-items: center; width: 24px; height: 24px;
+        border: 0; border-radius: 6px; background: transparent; color: var(--text-muted);
+        cursor: pointer; -webkit-app-region: no-drag;
+      }
+      .close:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+      .close svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; fill: none; }
+      .error {
+        position: absolute; inset: 0; display: none; place-items: center; padding: 24px;
+        text-align: center; font-size: 13px; color: var(--text-muted);
+      }
+      .error.show { display: grid; }
+    </style>
+  </head>
+  <body>
+    <video id="video" controls autoplay playsinline></video>
+    <div class="bar">
+      <span class="title" id="title">GB</span>
+      <button class="close" id="close" type="button" aria-label="close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+    <div class="error" id="error">This video cannot play in the floating window.</div>
+    <script>
+      // Floating video window: plays the stream the main window handed over, follows
+      // the theme, and closes itself.
+
+      const params = new URLSearchParams(window.location.search);
+      const video = document.getElementById('video');
+      const titleEl = document.getElementById('title');
+      const errorEl = document.getElementById('error');
+      const closeBtn = document.getElementById('close');
+
+      const title = params.get('title') || 'GB';
+      const startAt = Number(params.get('t')) || 0;
+      const src = params.get('src') || '';
+      const poster = params.get('poster') || '';
+
+      titleEl.textContent = title;
+      document.title = title;
+
+      if (poster) video.setAttribute('poster', poster);
+
+      if (src) {
+        video.src = src;
+        video.addEventListener('loadedmetadata', () => {
+          if (startAt > 0 && Number.isFinite(video.duration) && startAt < video.duration) {
+            try {
+              video.currentTime = startAt;
+            } catch (err) {
+              /* some streams refuse a seek before they buffer */
+            }
+          }
+          const playing = video.play();
+          if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+        });
+      } else {
+        errorEl.classList.add('show');
+      }
+
+      video.addEventListener('error', () => {
+        errorEl.classList.add('show');
+      });
+
+      function applyTheme(theme) {
+        if (!theme || !theme.tokens) return;
+        const root = document.documentElement;
+        for (const [name, value] of Object.entries(theme.tokens)) root.style.setProperty(name, value);
+        root.dataset.mode = theme.dark ? 'dark' : 'light';
+      }
+
+      function close() {
+        if (window.gbPlayer) window.gbPlayer.close();
+        else window.close();
+      }
+
+      closeBtn.addEventListener('click', close);
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          close();
+          return;
+        }
+        if (event.key === ' ' || event.key === 'k') {
+          event.preventDefault();
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+        }
+      });
+
+      if (window.gbPlayer) {
+        window.gbPlayer.theme().then((result) => {
+          if (result && result.ok) applyTheme(result.theme);
+        }).catch(() => {});
+        window.gbPlayer.onTheme(applyTheme);
+      }
+    </script>
+  </body>
+</html>
