@@ -4,8 +4,6 @@
 
 Please do not open a public issue for a security problem. Report it privately through GitHub: on this repository open the **Security** tab and choose **Report a vulnerability**. That opens a private advisory only the maintainers can see, and the conversation stays there until a fix ships.
 
-If you cannot use that form, write to `<YOUR EMAIL HERE>` with `GB security` in the subject.
-
 Please include:
 
 - what the problem is and what an attacker could do with it;
