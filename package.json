@@ -9,14 +9,79 @@
   "scripts": {
     "start": "electron .",
     "check": "node scripts/check-syntax.js",
-    "package": "electron-packager . --platform=win32 --arch=x64 --out=dist --icon=assets/icon.ico --overwrite --asar --prune=true --ignore=\"^/dist\" --ignore=\"^/test\" --ignore=\"\\.bat$\""
+    "package": "electron-packager . --platform=win32 --arch=x64 --out=dist --icon=assets/icon.ico --overwrite --asar --prune=true --ignore=\"^/dist\" --ignore=\"^/test\" --ignore=\"\\.bat$\"",
+    "dist": "electron-builder --win --publish always",
+    "dist:dir": "electron-builder --win --dir"
   },
   "devDependencies": {
     "electron": "45.8.2",
+    "electron-builder": "^25.1.8",
     "electron-packager": "^17.1.2"
   },
   "dependencies": {
-    "@ghostery/adblocker-electron": "2.20.3"
+    "@ghostery/adblocker-electron": "2.20.3",
+    "electron-updater": "^6.6.2"
   },
-  "author": "gbsameh <gbsameh@users.noreply.github.com>"
+  "build": {
+    "appId": "com.gbsameh.gb",
+    "productName": "GB",
+    "copyright": "Copyright © 2026 gbsameh",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "bin/README.txt",
+      "package.json",
+      "!**/*.map",
+      "!test/**",
+      "!dist/**",
+      "!release/**"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "GB",
+      "artifactName": "GB-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "GB-Portable-${version}.exe"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "gbsameh",
+        "repo": "GB"
+      }
+    ]
+  },
+  "author": "gbsameh <gbsameh@users.noreply.github.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gbsameh/GB.git"
+  },
+  "homepage": "https://github.com/gbsameh/GB"
 }

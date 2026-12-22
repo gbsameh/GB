@@ -3,6 +3,7 @@ node_modules/
 
 # Build output
 dist/
+release/
 
 # Downloaded binaries: yt-dlp, ffmpeg and ffprobe go in bin/
 bin/*

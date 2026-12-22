@@ -1,0 +1,44 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build installer and portable, publish to Releases
+        run: npm run dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Keep the installer as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GB-Setup
+          path: release/GB-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Keep the portable build as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GB-Portable
+          path: release/GB-Portable-*.exe
+          if-no-files-found: error
