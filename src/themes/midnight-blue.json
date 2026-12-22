@@ -1,0 +1,46 @@
+{
+  "id": "midnight-blue",
+  "order": 2,
+  "name": {
+    "ar": "أزرق منتصف الليل",
+    "en": "Midnight Blue"
+  },
+  "accent": {
+    "--accent": "#4C8DFF",
+    "--accent-soft": "rgba(76, 141, 255, 0.16)",
+    "--wordmark-2": "#9CC0FF",
+    "--start-glow-1": "rgba(76, 141, 255, 0.20)",
+    "--start-glow-2": "rgba(120, 90, 255, 0.10)",
+    "--private": "#B07CFF"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#0A1020",
+      "--surface": "#101A2E",
+      "--surface-2": "#16233C",
+      "--surface-3": "#1D2C49",
+      "--border": "#23334F",
+      "--text": "#E6EEFB",
+      "--text-muted": "#8FA2C0",
+      "--danger": "#FF6B6B",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.5)",
+      "--tab-active-bg": "#16233C",
+      "--wordmark-1": "#FFFFFF",
+      "--accent-contrast": "#04122B"
+    },
+    "light": {
+      "--bg": "#F3F6FC",
+      "--surface": "#FFFFFF",
+      "--surface-2": "#E8EEF9",
+      "--surface-3": "#DAE4F5",
+      "--border": "#CBD8EE",
+      "--text": "#0E1626",
+      "--text-muted": "#4F6079",
+      "--danger": "#C43D3D",
+      "--shadow": "0 10px 30px rgba(16, 32, 26, 0.10)",
+      "--tab-active-bg": "#FFFFFF",
+      "--wordmark-1": "#0F1A2E",
+      "--accent-contrast": "#FFFFFF"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "dark-mint",
+  "order": 1,
+  "name": {
+    "ar": "نعناعي",
+    "en": "Mint"
+  },
+  "accent": {
+    "--accent": "#3DDC97",
+    "--accent-soft": "rgba(61, 220, 151, 0.16)",
+    "--wordmark-2": "#5FE3AE",
+    "--start-glow-1": "rgba(61, 220, 151, 0.18)",
+    "--start-glow-2": "rgba(61, 220, 151, 0.08)",
+    "--private": "#B07CFF"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#0F1218",
+      "--surface": "#151A21",
+      "--surface-2": "#1B222B",
+      "--surface-3": "#232C37",
+      "--border": "#2A3441",
+      "--text": "#E8EEF2",
+      "--text-muted": "#93A1AE",
+      "--danger": "#FF6B6B",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.45)",
+      "--tab-active-bg": "#1B222B",
+      "--wordmark-1": "#FFFFFF",
+      "--accent-contrast": "#062018"
+    },
+    "light": {
+      "--bg": "#F4F8F6",
+      "--surface": "#FFFFFF",
+      "--surface-2": "#EAF2EE",
+      "--surface-3": "#DDE9E3",
+      "--border": "#CFDDD6",
+      "--text": "#10201A",
+      "--text-muted": "#556A61",
+      "--danger": "#C43D3D",
+      "--shadow": "0 10px 30px rgba(16, 32, 26, 0.10)",
+      "--tab-active-bg": "#FFFFFF",
+      "--wordmark-1": "#12261F",
+      "--accent-contrast": "#04231A"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>GB</title>
+    <link rel="stylesheet" href="start.css" />
+  </head>
+  <body>
+    <main class="stage">
+      <div class="wordmark" aria-hidden="true">GB</div>
+      <p class="tagline" id="tagline"></p>
+
+      <form class="search" id="search-form" autocomplete="off">
+        <input
+          id="query"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          aria-label="search"
+        />
+        <button type="submit" id="search-button" aria-label="search">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M16.5 16.5 21 21" />
+          </svg>
+        </button>
+      </form>
+
+      <p class="private-note" id="private-note" hidden></p>
+
+      <section class="links-block">
+        <h2 id="links-title"></h2>
+        <nav class="links" id="links"></nav>
+      </section>
+    </main>
+    <footer class="footer" id="footer"></footer>
+    <script src="start.js"></script>
+  </body>
+</html>

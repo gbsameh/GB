@@ -1,0 +1,93 @@
+'use strict';
+
+// The local start page, served from a private gb:// scheme so it can load its
+// own CSS, JS and translation files without a network connection and without
+// file:// access to the rest of the disk.
+
+const { protocol, net } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const i18n = require('./i18n');
+const themes = require('./themes');
+
+const SRC_DIR = path.join(__dirname, '..');
+const START_DIR = path.join(SRC_DIR, 'start');
+const LOCALES_DIR = path.join(SRC_DIR, 'locales');
+const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
+function registerScheme() {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: 'gb',
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, bypassCSP: false },
+    },
+  ]);
+}
+
+function notFound() {
+  return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+}
+
+function inside(parent, candidate) {
+  const rel = path.relative(parent, candidate);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function resolveTarget(pathname) {
+  if (pathname === '/lang' || pathname === '/lang/') return { json: { lang: i18n.current() } };
+  if (pathname === '/theme' || pathname === '/theme/') return { json: themes.payload() };
+  if (pathname === '/wallpaper') {
+    const file = themes.wallpaper();
+    return file ? { file, root: null } : null;
+  }
+  if (pathname.indexOf('/wallpaper/') === 0) {
+    const name = path.basename(pathname);
+    const file = path.join(WALLPAPERS_DIR, name);
+    return inside(WALLPAPERS_DIR, file) ? { file } : null;
+  }
+  const clean = pathname === '/' || pathname === '' ? '/index.html' : pathname;
+  if (clean.startsWith('/locales/')) {
+    const name = path.basename(clean);
+    const file = path.join(LOCALES_DIR, name);
+    return inside(LOCALES_DIR, file) ? { file } : null;
+  }
+  const file = path.join(START_DIR, clean.replace(/^\/+/, ''));
+  return inside(START_DIR, file) ? { file } : null;
+}
+
+function handle() {
+  protocol.handle('gb', async (request) => {
+    try {
+      const url = new URL(request.url);
+      if (url.hostname !== 'start') return notFound();
+      const target = resolveTarget(decodeURIComponent(url.pathname || '/'));
+      if (!target) return notFound();
+      if (target.json) {
+        return new Response(JSON.stringify(target.json), {
+          headers: { 'content-type': 'application/json; charset=utf-8' },
+        });
+      }
+      if (!fs.existsSync(target.file) || !fs.statSync(target.file).isFile()) return notFound();
+      const response = await net.fetch(pathToFileURL(target.file).toString());
+      if (!response.ok) return notFound();
+      const type = MIME[path.extname(target.file).toLowerCase()] || 'application/octet-stream';
+      return new Response(response.body, { status: 200, headers: { 'content-type': type } });
+    } catch (err) {
+      console.error('[start-page] could not serve', request.url, err && err.message);
+      return notFound();
+    }
+  });
+}
+
+module.exports = { registerScheme, handle };

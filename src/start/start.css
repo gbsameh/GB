@@ -1,0 +1,185 @@
+:root {
+  --bg: #08090d;
+  --bg-soft: #0f1218;
+  --panel: #141821;
+  --border: #232936;
+  --text: #e9edf5;
+  --muted: #8e99ac;
+  --accent: #5b8cff;
+  --accent-soft: rgba(91, 140, 255, 0.14);
+  --private: #b07cff;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 48px 24px 24px;
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(91, 140, 255, 0.16), transparent 70%),
+    radial-gradient(700px 420px at 85% 110%, rgba(176, 124, 255, 0.1), transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.private {
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(176, 124, 255, 0.22), transparent 70%),
+    var(--bg);
+}
+
+.stage {
+  width: min(720px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin: auto 0;
+}
+
+.wordmark {
+  font-size: clamp(64px, 12vw, 112px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  padding-inline-start: 0.14em;
+  background: linear-gradient(180deg, #ffffff 10%, #9fb4e8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  user-select: none;
+}
+
+body.private .wordmark {
+  background: linear-gradient(180deg, #ffffff 10%, #b98cff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.tagline { margin: 0; color: var(--muted); font-size: 15px; text-align: center; }
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 8px 6px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+.search:focus-within {
+  border-color: rgba(91, 140, 255, 0.65);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 0 4px var(--accent-soft);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 6px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.search input::placeholder { color: var(--muted); }
+
+.search button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.search button:hover { filter: brightness(1.08); }
+
+.private-note {
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid rgba(176, 124, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(176, 124, 255, 0.12);
+  color: #d9c4ff;
+  font-size: 13px;
+  text-align: center;
+}
+
+.links-block { width: 100%; margin-top: 18px; }
+
+.links-block h2 {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.links a {
+  display: block;
+  padding: 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+  text-decoration: none;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.links a:hover {
+  background: var(--panel);
+  border-color: rgba(91, 140, 255, 0.5);
+  transform: translateY(-1px);
+}
+
+.footer { color: #5f6a7d; font-size: 12px; text-align: center; }
+
+/* Wallpaper layer: the image sits behind a scrim so the wordmark and the search
+   box stay readable on any picture, light or dark. */
+body.has-wallpaper { background-color: var(--bg); }
+
+body.has-wallpaper::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+  z-index: 0;
+}
+
+html[data-mode='light'] body.has-wallpaper::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.78));
+}
+
+body.has-wallpaper .stage,
+body.has-wallpaper .footer {
+  position: relative;
+  z-index: 1;
+}

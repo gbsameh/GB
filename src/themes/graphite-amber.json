@@ -1,0 +1,46 @@
+{
+  "id": "graphite-amber",
+  "order": 3,
+  "name": {
+    "ar": "رمادي كهرماني",
+    "en": "Graphite Amber"
+  },
+  "accent": {
+    "--accent": "#F5A524",
+    "--accent-soft": "rgba(245, 165, 36, 0.16)",
+    "--wordmark-2": "#F5A524",
+    "--start-glow-1": "rgba(245, 165, 36, 0.16)",
+    "--start-glow-2": "rgba(255, 120, 40, 0.08)",
+    "--private": "#D9A0FF"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#14130F",
+      "--surface": "#1B1915",
+      "--surface-2": "#232019",
+      "--surface-3": "#2C281F",
+      "--border": "#3A3428",
+      "--text": "#F1ECE1",
+      "--text-muted": "#A79E8C",
+      "--danger": "#FF6B6B",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.5)",
+      "--tab-active-bg": "#232019",
+      "--wordmark-1": "#FFF6E4",
+      "--accent-contrast": "#1A1204"
+    },
+    "light": {
+      "--bg": "#FBF7EF",
+      "--surface": "#FFFFFF",
+      "--surface-2": "#F5EEDF",
+      "--surface-3": "#EBE1CC",
+      "--border": "#E0D5BE",
+      "--text": "#211A0E",
+      "--text-muted": "#6B5D44",
+      "--danger": "#C43D3D",
+      "--shadow": "0 10px 30px rgba(33, 26, 14, 0.10)",
+      "--tab-active-bg": "#FFFFFF",
+      "--wordmark-1": "#2A2113",
+      "--accent-contrast": "#221704"
+    }
+  }
+}
