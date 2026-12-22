@@ -41,6 +41,7 @@
       "!release/**"
     ],
     "asar": true,
+    "releaseType": "release",
     "win": {
       "icon": "assets/icon.ico",
       "target": [
