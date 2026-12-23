@@ -80,4 +80,4 @@ Without those binaries the browser still runs and shows a clear message telling 
 - Data saver blocks image and media requests; a site that draws its images with scripts may look broken until you press the banner action.
 - See REMAINING.md for what is still open in v1.
 
-See THIRD-PARTY-NOTICES.md. MIT licensed.
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). MIT licensed.
