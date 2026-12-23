@@ -1,7 +1,7 @@
 {
   "name": "gb-browser",
   "productName": "GB",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "GB - a fast, private, Arabic-first desktop browser built on Electron",
   "main": "src/main/main.js",
   "private": true,
@@ -25,7 +25,7 @@
   "build": {
     "appId": "com.gbsameh.gb",
     "productName": "GB",
-    "copyright": "Copyright © 2026 gbsameh",
+    "copyright": "Copyright \u00a9 2026 gbsameh",
     "directories": {
       "output": "release",
       "buildResources": "assets"
@@ -56,7 +56,11 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "signingHashAlgorithms": [
+        "sha256"
+      ],
+      "rfc3161TimeStampServer": "http://timestamp.digicert.com"
     },
     "nsis": {
       "oneClick": false,
@@ -77,7 +81,8 @@
         "repo": "GB",
         "releaseType": "release"
       }
-    ]
+    ],
+    "forceCodeSigning": false
   },
   "author": "gbsameh <gbsameh@users.noreply.github.com>",
   "repository": {

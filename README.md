@@ -1,156 +1,83 @@
-# GB
+# GB — متصفح سطح المكتب 1.0
 
-GB is a desktop web browser for Windows, built on Electron. It has its own tab strip, an Arabic-first interface that switches to English, ad and tracker blocking, private windows, a video and audio downloader, a floating video window and an image saver. It is a real desktop application, not a website in a wrapper: no account, no telemetry, and no service of its own.
+متصفح كامل مبني على Electron: تبويبات، سمات، حجب إعلانات، تصفح خاص، تنزيل فيديو وصوت، نافذة فيديو عائمة، ومحوّل رسائل صوتية. الواجهة عربية RTL وإنجليزية LTR.
 
-[العربية](README.ar.md)
+## التنزيل
+نسخة ويندوز الجاهزة على https://github.com/gbsameh/GB/releases/latest. نزّل `GB-Setup-1.1.0.exe` وشغّله، فيُثبَّت GB مع أيقونة على سطح المكتب. وهناك نسخة محمولة `GB-Portable-1.1.0.exe` تعمل بدون تثبيت.
 
-![The GB start page](docs/screenshots/start-page.png)
+النسخ المثبَّتة تحدّث نفسها: يفحص GB إصدارات GitHub بهدوء بعد التشغيل بثوانٍ ثم كل بضع ساعات، وينزّل التحديث في الخلفية، ويعرض تنبيهاً صغيراً واحداً فيه زر «إعادة تشغيل GB». لا يعيد التشغيل من تلقاء نفسه ولا يقطع تصفحك. النسخة التي تعمل من المصدر أو من المجلد المحمول لا تفحص التحديثات.
 
-## Download
+## المتطلبات
+- ويندوز 10 أو 11 (64-bit)
+- Node.js LTS من https://nodejs.org
 
-The ready-built Windows installer is at <https://github.com/gbsameh/GB/releases/latest>. Download `GB-Setup-1.0.0.exe`, run it, and GB is installed with a desktop icon. There is also a portable `GB-Portable-1.0.0.exe` that runs without installing.
+## خطوات التثبيت (مرة واحدة، ثم نقر مزدوج)
+1. ثبّت Node.js LTS من https://nodejs.org وأغلق نوافذ الأوامر القديمة.
+2. فك ضغط `gb-browser-1.0.0.zip` في مجلد ثابت مثل `C:\GB`.
+3. افتح `cmd` داخل المجلد.
+4. نفّذ `npm install` (يحتاج إنترنت مرة واحدة).
+5. نفّذ `npm run package`، فيُبنى نسخة محمولة في `dist\GB-win32-x64` بداخلها `GB.exe` باسم GB وأيقونته وإصدار 1.0.0. يأخذ دقائق ويحتاج إنترنت مرة واحدة لتنزيل نسخة Electron لويندوز.
+6. انقر `Create Shortcut.bat` مرة واحدة ليضع أيقونة GB على سطح المكتب.
+7. بعد ذلك: انقر أيقونة سطح المكتب أو `dist\GB-win32-x64\GB.exe` مباشرة. بلا أوامر وبلا طرفية.
+8. لا شيء آخر. GB ينزّل yt-dlp وffmpeg بنفسه عند أول تشغيل.
 
-Installed copies update themselves: GB checks GitHub Releases quietly a few seconds after launch and then every few hours, downloads an update in the background, and shows one small notice with a "Restart GB" button. It never restarts on its own and never interrupts browsing. A copy run from source or from the portable folder does not check for updates.
+قبل التغليف، ملف `GB.bat` في جذر المشروع يشغّل المتصفح بنقرة مزدوجة واحدة عبر Electron المحلي.
 
-## Features
+## توقيع الكود (لم يُشترَ بعد)
 
-- **Tabs and chrome.** Tabs on `WebContentsView` (one view per tab), back, forward, reload, an address-and-search bar, and correct resizing on window resize and on tab switch.
-- **Two languages.** Arabic (RTL) and English (LTR), with a language toggle that is remembered, and layout direction that follows it.
-- **Themes.** Accent themes (Mint, Blue, Amber, Pearl, Graphite) crossed with Light, Dark and System, applied to the toolbar, start page, video window and settings.
-- **Start page.** Wordmark, search box, shortcut tiles you can hide, and five built-in wallpapers, or an image of your own.
-- **Shields.** EasyList for ads and EasyPrivacy for trackers, a per-site on/off switch from the shield icon, a blocked-request counter, third-party cookie blocking, fingerprinting reduction and HTTPS-only.
-- **Private windows.** An in-memory session that writes no history, cookies or cache to disk, marked in the interface.
-- **Optional Tor window.** Off by default, over `socks5://127.0.0.1:9050`, with an isolated session and downloads disabled inside it.
-- **Downloads.** yt-dlp with ffmpeg for merging: best video, 1080p, 720p or audio only, with a progress bar, cancel, and a download button over each real video on the page.
-- **Self-installing download tools.** yt-dlp and ffmpeg arrive on first run, verified against the publisher's checksums, with a progress line in the toolbar; a failed fetch offers one retry. yt-dlp updates itself every couple of weeks so downloads keep working as sites change.
-- **Floating video.** An always-on-top, resizable window that keeps the video playing, plus the browser's own picture-in-picture where the page supports it.
-- **Voice notes.** Converts an audio or video file to a mono 48 kHz Ogg Opus file that sites accept as a voice note.
-- **Image saver.** Collects the images a page has already loaded, shows them in a grid with size and type, and saves the ones you tick.
-- **Tab sleeping.** A background tab nobody has looked at for a while gives its memory back, and comes back on click.
-- **Data saver.** Holds images and media back until you ask for them, with one action that loads them for that page only.
-- **Updates.** A quiet check against GitHub Releases, a background download, and one notice with a restart button.
-- **Settings.** A searchable settings window: appearance, shields and per-site overrides, data, downloads, tools, Tor, language, performance, about.
+البناء حالياً غير موقّع، فيُظهر Windows SmartScreen تحذيراً عند أول تشغيل للمثبّت. إزالة التحذير تحتاج شهادة توقيع كود، والمسار البرمجي جاهز لها.
 
-![Browsing a page](docs/screenshots/browsing.png)
+- ماذا تشتري: شهادة OV لتوقيع الكود من جهة إصدار عامة مثل Sectigo أو DigiCert أو Certum، عادة 200-400 دولار سنوياً، أو اشتراك Azure Trusted Signing بنحو 10 دولارات شهرياً وهو أرخص طريق لمشروع فردي. شهادات EV أغلى ولم تعد تتجاوز SmartScreen فوراً. ومنذ يونيو 2023 يجب أن يكون المفتاح الخاص على وحدة تخزين أو خزنة سحابية، فلم تعد معظم الجهات تصدر ملف .pfx عادياً؛ وAzure Trusted Signing يغني عن الوحدة.
+- الأسرار التي تُضاف في GitHub من Settings ثم Secrets and variables ثم Actions:
+  - `WINDOWS_CERT_PFX_BASE64`: الشهادة بصيغة base64 أو ما توثّقه خدمة التوقيع السحابية.
+  - `WINDOWS_CERT_PASSWORD`: كلمة مرور الشهادة.
+- لا شيء آخر يتغيّر. مسار العمل يمرّر الاثنين إلى `npm run dist`، وعندما يكونان فارغين يبقى البناء غير موقّع وينجح، وعندما يوجدان يوقّع electron-builder المثبّت والنسخة المحمولة بـ SHA-256 مع ختم وقت DigiCert.
 
-![The settings window](docs/screenshots/settings.png)
+## مسار المطوّر
+- `npm start` يشغّل التطبيق من المصدر بدون تغليف.
+- `npm run check` يفحص صياغة كل ملفات JavaScript.
+- `npm run dist` يبني مثبّت ويندوز والنسخة المحمولة في `release/`، ومع وجود رمز GitHub في `GH_TOKEN` ينشرهما كإصدار على GitHub.
+- `.github/workflows/build.yml` يفعل ذلك عند كل دفع إلى `main` على `windows-latest` مع Node 20: `npm ci` ثم `npm run dist`. اسم المثبّت `GB-Setup-<version>.exe` ويُرفع كملف إصدار وكأرتيفاكت للعمل أيضاً.
+   yt-dlp: https://github.com/yt-dlp/yt-dlp/releases
+   ffmpeg: https://www.gyan.dev/ffmpeg/builds (ملفات مجلد bin من نسخة essentials)
 
-## Install from source (Windows 10 or 11, 64-bit)
+بدون الملفين يبقى المتصفح يعمل، ويظهر تنبيه عربي واضح يشرح أين تضعهما.
 
-1. Install **Node.js LTS** from <https://nodejs.org>, then close any command windows you already had open.
-2. Put the project in a stable folder, for example `C:\GB`.
-3. Open a command prompt in that folder and run:
+## المزايا
+- تبويبات على WebContentsView، رجوع/تقدّم/إعادة تحميل، شريط عنوان وبحث، تبديل لغة ظاهر ومحفوظ، والاتجاه يتبع اللغة.
+- سمات Mint وBlue وAmber وPearl مع نهاري/ليلي/حسب النظام، وكل سطح يتبع السمات (الشريط، العنوان، صفحة البداية، إطار نافذة الفيديو، الإعدادات).
+- صفحة بداية بكلمة GB ومربع بحث وبلاطات اختصارات (قابلة للإخفاء) وخمس خلفيات مدمجة في `assets/wallpapers` أو صورة من جهازك.
+- دروع: EasyList للإعلانات وEasyPrivacy للمتتبّعات، تجاوز لكل موقع من أيقونة الدرع، عدّاد المحجوب، حجب كوكيز الطرف الثالث، تقليل البصمة، وHTTPS فقط.
+- تصفح خاص بجلسة في الذاكرة فقط، معلَّم بوضوح.
+- نوافذ Tor اختيارية (مغلقة افتراضياً) عبر socks5://127.0.0.1:9050، معزولة، والتنزيل معطّل داخلها.
+- تنزيل بـ yt-dlp وffmpeg: أفضل جودة/1080p/720p/صوت MP3، تقدّم، إلغاء، وزر تنزيل فوق كل فيديو حقيقي مع تصفية الإعلانات والمعاينات.
+- أدوات تنزيل تُثبّت نفسها: عند أول تشغيل أو عند غياب أي ملف ينزّل GB نسخ yt-dlp وffmpeg في الخلفية مع سطر تقدّم صغير في الشريط، ويتحقق منها، فيعمل التنزيل وزر الفيديو بدون إعادة تشغيل. وعند الفشل تظهر رسالة واحدة بزر إعادة محاولة، ولا تكرار تلقائي.
+- نافذة فيديو عائمة دائماً في المقدمة، وزر صورة داخل صورة الأصلية.
+- محوّل رسائل صوتية إلى Ogg Opus أحادي 48kHz في Downloads/GB Voice Notes.
+- yt-dlp يحدّث نفسه: كل أسبوعين يقارن GB أحدث إصدار منشور من yt-dlp بما لديه ويستبدل النسخة القديمة، فيبقى يعمل مع تغيّر المواقع.
+- إشارات مرجعية بمجلدات: نجمة في شريط العنوان تفتح قائمة مجلدات، وصفحة إدارة على `gb://bookmarks/` فيها إعادة التسمية والترتيب والحذف واستيراد وتصدير ملف HTML بمعيار Netscape. وصفحة البداية تعرض إشاراتك والمواقع التي زرتها حديثاً.
+- السجل: يُسجَّل في النوافذ العادية فقط (لا في الخاص ولا في نافذة Tor)، وصفحة على `gb://history/` فيها بحث ومجموعات حسب اليوم وحذف عنصر واحد أو نطاق تاريخي أو مسح الكل، وخيار «مسح السجل عند الإغلاق».
+- الترجمة: زر ترجمة في الشريط يترجم النص الظاهر من الصفحة في مكانه مع الحفاظ على التخطيط، وزر لاستعادة الأصل. المزوّد قابل للتبديل: خدمة Lingva عامة مجانية افتراضياً، أو خادم متوافق مع LibreTranslate مع مفتاح API اختياري لخدمة مدفوعة. ويمكن تعطيل الترجمة كلياً من الإعدادات.
+- مدير كلمات مرور: يتعرّف على نماذج الدخول، ويملأ بياناتك عند العودة (لنفس الأصل فقط)، ويعرض الحفظ بعد الإرسال، ويقترح كلمة مرور قوية عند التسجيل. تُحفظ كلمات المرور في ملف واحد مشفّر بخزنة نظام التشغيل (Electron safeStorage) وتُدار من الإعدادات: إظهار وتعديل وحذف.
+- حافظ الصور: اختر الصور الموجودة في الصفحة، تظهر في شبكة مع الحجم والنوع، علّم ما تريد، رشّح بالحجم والنوع، رتّب بالحجم أو بالترتيب، ثم احفظ الكل أو المحدد في Downloads/GB Images. لا يُنزَّل شيء قبل ضغط زر الحفظ، والشبكة تعيد استخدام ما حمّلته الصفحة فقط.
+- نوم التبويبات: التبويب الخلفي الذي لم تفتحه مدة يعيد ذاكرته ويظهر عليه علامة نوم صغيرة في شريط التبويبات؛ ضغطته تعيد تحميل الصفحة نفسها وترجعك إلى موضعك. المدة تُضبط من الإعدادات.
+- توفير البيانات: يحجب الصور والوسائط حتى تطلبها، مع أيقونة في الشريط وشريط تنبيه بزر واحد يحمّل صور تلك الصفحة فقط.
+- قراءة الأداء في الإعدادات: الذاكرة المستخدمة، عدد التبويبات الحيّة والنائمة، وحجم ما نُزّل في هذه الجلسة.
+- إعدادات كاملة مع بحث: المظهر، الدروع والتجاوزات، البيانات وتوفير البيانات، التنزيلات، Tor، اللغة، الأداء، عن GB.
 
-   ```
-   npm install
-   ```
+## حدود معروفة
+- لا دعم لإضافات Chrome في هذه النسخة.
+- محوّل الصوت ينتج ملفاً صحيحاً، لكن عرضه كرسالة صوتية يقرره الموقع لا المتصفح.
+- الإطارات المتقاطعة: لا يمكن قراءة محتواها؛ استخدم زر التنزيل في الشريط.
+- Tor محجوب في مصر، واستخدام أدوات التحايل يحمل مخاطر قانونية هناك، ومواقع .onion تحمل مخاطر حقيقية؛ لذلك الميزة مغلقة افتراضياً.
+- اتصالات GB الشبكية محدودة بثلاثة مصادر مسمّاة ولا شيء غيرها: `yt-dlp.exe` من إصدارات yt-dlp على GitHub، و`ffmpeg.exe` و`ffprobe.exe` من إصدار BtbN FFmpeg-Builds، ويُتحقّق من كل ملف ببصمة SHA-256 المنشورة من المصدر نفسه قبل استخدامه، إضافة إلى فحص التحديثات من إصدارات GitHub الموصوف أعلاه. لا تتبّع، لا تحليلات، لا إعلانات، ولا تحميل مسبق.
+- تُحفظ الأدوات في `%APPDATA%\GB\tools` لا بجانب البرنامج، لأن النسخة المثبَّتة في Program Files لا تستطيع الكتابة هناك. ومن يفضّل وضع الملفات بنفسه يضع `yt-dlp.exe` و`ffmpeg.exe` و`ffprobe.exe` في مجلد `bin` داخل مجلد GB ويستخدمها GB بدلاً من ذلك.
+- الترجمة ترسل نص الصفحة إلى المزوّد الذي تختاره. الخدمات العامة المجانية محدودة المعدّل وقد تتوقف، وتوفّرها ليس بيدنا؛ وإذا لم تستجب خدمة يقول GB ذلك ويترك الصفحة كما هي. لا تُترجم ولا تُرسل أي نصوص إلا عند ضغطك زر الترجمة، ويمكن تعطيلها كلياً من الإعدادات.
+- مخزن كلمات المرور للراحة، محمي بنظام التشغيل، وليس بديلاً عن مدير كلمات مرور متخصص مثل Bitwarden أو 1Password. وإذا لم يستطع النظام التشفير (مثل لينكس بلا خدمة مفاتيح) يرفض GB الحفظ ويقول السبب بالعربية والإنجليزية بدلاً من كتابتها غير مشفّرة.
+- تُملأ كلمات المرور على الأصل نفسه فقط، ولا داخل الإطارات المتقاطعة، ولا في النوافذ الخاصة أو نوافذ Tor.
+- شبكة الصور وزر التنزيل فوق الفيديو يقرآن ما حمّلته الصفحة فقط. الصور داخل الإطارات المتقاطعة لا تُرى، ولا يُجلب أي شيء لملء فراغ.
+- إيقاظ تبويب نائم يعني تحميل العنوان نفسه من جديد، فيضيع أي نموذج نصف مملوء. موضع التمرير يعود.
+- توفير البيانات يحجب طلبات الصور والوسائط؛ الموقع الذي يرسم صوره بالسكربتات قد يبدو مكسوراً حتى تضغط زر التحميل في شريط التنبيه.
+- ما تبقّى في النسخة الأولى في REMAINING.md.
 
-   This needs internet once.
-
-4. Build the portable app:
-
-   ```
-   npm run package
-   ```
-
-   This produces `dist\GB-win32-x64\GB.exe`. It takes a few minutes and needs internet once, to fetch the Windows Electron runtime.
-
-5. Double-click **`Create Shortcut.bat`** once. It puts a GB icon on your desktop.
-6. Nothing else. GB fetches yt-dlp and ffmpeg itself on first run (see [Download tools](#download-tools)).
-
-From then on, start GB from that icon or from `dist\GB-win32-x64\GB.exe`. No commands, no terminal.
-
-`GB.bat` in the project root also starts GB with one double-click: it runs the packaged build if it exists, otherwise the local Electron.
-
-### Download tools
-
-GB fetches the three programs its downloader needs by itself: `yt-dlp.exe` from the yt-dlp GitHub releases, and `ffmpeg.exe` plus `ffprobe.exe` from the BtbN FFmpeg-Builds release. They are downloaded on first run, or whenever a file is missing, with a small progress line in the toolbar. Each file is checked against the publisher's own SHA-256 checksums before it is used, and a download that fails shows one message with a retry action instead of retrying in a loop.
-
-They land in `%APPDATA%\GB\tools`, not next to the program, because an installed copy lives in Program Files and cannot write there. yt-dlp is refreshed about every two weeks: GB compares the newest published version with the copy it has and replaces an outdated one, so downloads keep working as sites change.
-
-If you would rather manage the files yourself, put `yt-dlp.exe`, `ffmpeg.exe` and `ffprobe.exe` in the `bin` folder inside the GB folder and GB uses those copies instead. That also works on a machine where the only way out is a proxy you control. `bin/` is empty in the repository on purpose: those binaries are large, and their licences are their own.
-
-## Developer path
-
-```
-npm install       # once
-npm start         # run from source, without packaging
-npm run check     # parse every JavaScript file
-npm run package   # portable Windows build into dist/
-npm run dist      # installer and portable build into release/, published when GH_TOKEN is set
-npm run dist:dir  # unpacked build only, no installer
-```
-
-`npm run dist` uses electron-builder: it produces `release/GB-Setup-1.0.0.exe` (NSIS installer, desktop and Start menu shortcuts) and `release/GB-Portable-1.0.0.exe`. With `GH_TOKEN` in the environment it also publishes both to GitHub Releases, which is what the installed copies update from.
-
-### Releases
-
-`.github/workflows/build.yml` runs on every push to `main` (and on demand) on `windows-latest` with Node 20: `npm ci`, then `npm run dist` with the workflow's `GITHUB_TOKEN`, then it keeps both installers as workflow artifacts. A push to `main` is therefore a release: the version in `package.json` decides the name of the assets, so bump it before a release commit.
-
-Layout:
-
-| Path | What lives there |
-| --- | --- |
-| `src/main/` | Main process: window and tabs, IPC, shields, downloads, media sniffing, image saver, settings, themes, i18n, Tor, updates |
-| `src/preload/` | Preload scripts, one per surface, with `contextIsolation` on and `nodeIntegration` off |
-| `src/renderer/` | The browser chrome: tab strip, toolbar, address bar |
-| `src/start/` | The start page |
-| `src/settings/` | The settings window |
-| `src/picker/` | The image picker window |
-| `src/floating/` | The floating video window |
-| `src/locales/` | `ar.json` and `en.json`; both must carry the same keys |
-| `src/themes/` | One JSON file per accent theme |
-| `assets/` | Icon, filter lists, wallpapers |
-| `bin/` | Where `yt-dlp.exe`, `ffmpeg.exe` and `ffprobe.exe` go |
-| `.github/workflows/` | The Windows build and release workflow |
-
-Notes for contributors:
-
-- `npm run check` must pass before a pull request.
-- The interface strings live in `src/locales/`. A new string needs an Arabic entry and an English one.
-- There is no build step for the renderer: plain HTML, CSS and JavaScript.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the longer version, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
-
-## Known limits
-
-- No Chrome extension support in this version.
-- Windows only for the packaged build. The source runs on Linux and macOS with `npm start`, but that is not tested and not supported.
-- Updates only work for an installed build. A portable copy and a copy run from source never check for updates.
-- The voice-note converter writes a correct Ogg Opus file; whether a site accepts it as a voice note is the site's decision.
-- Cross-origin iframes cannot be read, so the per-video download button does not appear inside them. Use the toolbar download control there.
-- The image grid and the video button read only what the page has already loaded; nothing extra is fetched to fill a gap.
-- Waking a sleeping tab is a fresh load of the same address, so a half-filled form is lost. Scroll position comes back.
-- Data saver blocks image and media requests for the whole page; a site that draws its images from scripts may look broken until you use the banner action.
-- Tor is blocked in some countries, using circumvention tools carries legal risk there, and `.onion` sites carry their own risks. That is why the feature ships off.
-- GB's own network traffic is limited to named sources and nothing else: the GitHub Releases update check, and the three download tools from the yt-dlp and BtbN FFmpeg-Builds releases, each checked against the publisher's SHA-256 checksums. No telemetry, no analytics, no ads, no prefetching.
-- The download tools live in `%APPDATA%\GB\tools`; the copies in `bin/`, if you put any there, win over them.
-
-[REMAINING.md](REMAINING.md) lists the open items of this version with the honest reason each one is open.
-
-## Bundled components and licensing
-
-GB itself is MIT licensed (see [LICENSE](LICENSE)). It ships with, or depends on, these components:
-
-| Component | Licence | Notes |
-| --- | --- | --- |
-| [EasyList](https://easylist.to/) | CC BY-SA 3.0 / GPLv3 | Bundled as `assets/filters/easylist.txt`, unmodified |
-| [EasyPrivacy](https://easylist.to/) | GPLv3 / CC BY-SA 3.0 | Bundled as `assets/filters/easyprivacy.txt`, unmodified |
-| [Electron](https://www.electronjs.org/) | MIT | The runtime the app is built on |
-| [@ghostery/adblocker-electron](https://github.com/ghostery/adblocker) | MPL-2.0 | The blocking engine |
-| [electron-builder](https://www.electron.build/) | MIT | Builds the installer and the portable exe |
-| [electron-updater](https://www.electron.build/auto-update) | MIT | The update check, download and restart |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense | Not bundled; the user downloads it into `bin/` |
-| [FFmpeg](https://ffmpeg.org/) | LGPL-2.1+ / GPLv2+ | Not bundled; the user downloads it into `bin/` |
-
-The icon, the wallpapers in `assets/wallpapers/` and the screenshots in `docs/` are part of this project and carry the same MIT licence. The filter lists keep their own licences; if you redistribute a modified list, those licences apply.
-
-See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the short version.
-
-## Not affiliated with Brave or Google
-
-GB is an independent project. It is not affiliated with, endorsed by, or connected to Brave Software or Google LLC. "Brave" and "Google Chrome" are trademarks of their respective owners, and neither is used here as a product name. GB is a working title the owner can change.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+راجع THIRD-PARTY-NOTICES.md. الترخيص MIT.

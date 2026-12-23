@@ -28,6 +28,11 @@ jobs:
         run: npm run dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signing is optional. When these two secrets are absent the variables
+          # are empty and electron-builder builds an unsigned installer instead
+          # of failing. Add them to sign every build, with no code change.
+          CSC_LINK: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
 
       - name: Keep the installer as a workflow artifact
         uses: actions/upload-artifact@v4

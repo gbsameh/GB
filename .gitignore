@@ -7,7 +7,7 @@ release/
 
 # Downloaded binaries: yt-dlp, ffmpeg and ffprobe go in bin/
 bin/*
-!bin/README.md
+!bin/README.txt
 *.exe
 
 # Logs
