@@ -25,14 +25,19 @@ let loadError = null;
 const attachedSessions = new WeakSet();
 const siteByWebContents = new Map();
 const countsBySite = new Map();
+const countsByTab = new Map();
+const blockedLog = [];
+const MAX_LOG = 200;
 const saverAllowed = new Set();
 let saverBlocked = 0;
 let totalBlocked = 0;
 let statsListener = null;
 let statsTimer = null;
 
-function buildEngine(listName) {
-  const file = path.join(FILTERS_DIR, listName);
+function buildEngine(key) {
+  const lists = require('./filter-lists');
+  const source = lists.sourceFor(key);
+  const file = source ? source.file : path.join(FILTERS_DIR, key + '.txt');
   if (!fs.existsSync(file)) {
     console.warn('[shields] filter list missing:', file);
     return null;
@@ -48,8 +53,8 @@ function init() {
   loading = new Promise((resolve) => {
     const started = Date.now();
     try {
-      engines.ads = buildEngine(LISTS.ads);
-      engines.trackers = buildEngine(LISTS.trackers);
+      engines.ads = buildEngine('ads');
+      engines.trackers = buildEngine('trackers');
       if (!engines.ads && !engines.trackers) throw new Error('no filter lists found in ' + FILTERS_DIR);
       console.log('[shields] engines ready in ' + (Date.now() - started) + 'ms');
     } catch (err) {
@@ -99,8 +104,25 @@ function siteForDetails(details) {
   return hostnameOf(details && details.referrer) || '';
 }
 
-function bump(host, kind) {
+function bump(host, kind, details) {
   totalBlocked += 1;
+  if (details && details.webContentsId != null) {
+    const key = details.webContentsId;
+    const entry = countsByTab.get(key) || { ads: 0, trackers: 0 };
+    entry[kind] = (entry[kind] || 0) + 1;
+    countsByTab.set(key, entry);
+  }
+  if (details) {
+    blockedLog.push({
+      at: Date.now(),
+      url: String(details.url || ''),
+      host: host || '',
+      kind: kind,
+      type: String(details.resourceType || ''),
+      tab: details.webContentsId != null ? details.webContentsId : null,
+    });
+    if (blockedLog.length > MAX_LOG) blockedLog.shift();
+  }
   if (host) {
     const entry = countsBySite.get(host) || { ads: 0, trackers: 0 };
     entry[kind] = (entry[kind] || 0) + 1;
@@ -117,6 +139,66 @@ function bump(host, kind) {
       /* the window may be gone */
     }
   }, 500);
+}
+
+// A user's "allow this one" decision: a list of URL prefixes, checked before
+// the engines so one blocked request can be let through without turning the
+// shields off for the whole site.
+function allowList() {
+  const stored = settings.get('shieldsAllow');
+  return Array.isArray(stored) ? stored.filter((value) => typeof value === 'string') : [];
+}
+
+function isAllowed(url) {
+  const target = String(url || '');
+  if (!target) return false;
+  return allowList().some((prefix) => prefix && target.indexOf(prefix) === 0);
+}
+
+function allowRequest(url) {
+  const target = String(url || '');
+  if (!target) return { ok: false };
+  const list = allowList();
+  if (list.indexOf(target) === -1) list.push(target);
+  settings.set('shieldsAllow', list.slice(-200));
+  return { ok: true, count: list.length };
+}
+
+function forgetAllowed(url) {
+  const target = String(url || '');
+  const list = allowList().filter((value) => value !== target);
+  settings.set('shieldsAllow', list);
+  return { ok: true, count: list.length };
+}
+
+function blockedFor(options) {
+  const opts = options || {};
+  let rows = blockedLog.slice().reverse();
+  if (opts.webContentsId != null) rows = rows.filter((row) => row.tab === opts.webContentsId);
+  if (opts.host) rows = rows.filter((row) => row.host === String(opts.host).toLowerCase());
+  const limit = Number(opts.limit) || 40;
+  return rows.slice(0, limit).map((row) => ({
+    url: row.url,
+    host: row.host,
+    kind: row.kind,
+    type: row.type,
+    at: row.at,
+    allowed: isAllowed(row.url),
+  }));
+}
+
+function tabCounts(webContentsId) {
+  if (webContentsId == null) return { ads: 0, trackers: 0, total: 0 };
+  const entry = countsByTab.get(webContentsId) || { ads: 0, trackers: 0 };
+  return { ads: entry.ads || 0, trackers: entry.trackers || 0, total: (entry.ads || 0) + (entry.trackers || 0) };
+}
+
+// Rebuilds both engines from whatever is on disk now (after a list update).
+function reload() {
+  loading = null;
+  engines.ads = null;
+  engines.trackers = null;
+  return init();
 }
 
 function attach(session) {
@@ -142,14 +224,15 @@ function attach(session) {
       }
       const shields = shieldsFor(host);
       if (!shields.ads && !shields.trackers) return callback({});
+      if (isAllowed(details.url)) return callback({});
       const request = fromElectronDetails(details);
       if (!request.isSupported) return callback({});
       if (shields.ads && engines.ads && engines.ads.match(request).match) {
-        bump(host, 'ads');
+        bump(host, 'ads', details);
         return callback({ cancel: true });
       }
       if (shields.trackers && engines.trackers && engines.trackers.match(request).match) {
-        bump(host, 'trackers');
+        bump(host, 'trackers', details);
         return callback({ cancel: true });
       }
       return callback({});
@@ -211,6 +294,7 @@ function stateFor(host, webContentsId) {
       total: (counts.ads || 0) + (counts.trackers || 0),
     },
     total: totalBlocked,
+    tab: tabCounts(webContentsId),
     dataSaver: {
       enabled: settings.get('dataSaver') === true,
       blocked: counts.saved || 0,
@@ -271,6 +355,12 @@ function saverStats() {
 
 module.exports = {
   init,
+  reload,
+  allowRequest,
+  forgetAllowed,
+  allowList,
+  blockedFor,
+  tabCounts,
   setSaverAllow,
   saverStats,
   attach,

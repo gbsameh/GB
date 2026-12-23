@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <header>
+      <div class="meta">
+        <h1 id="title"></h1>
+        <p id="subtitle"></p>
+      </div>
+      <button id="update"></button>
+    </header>
+    <p class="note" id="lists"></p>
+    <p class="note" id="empty" hidden></p>
+    <table id="table" hidden>
+      <thead>
+        <tr><th id="hKind"></th><th id="hUrl"></th><th id="hAction"></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note" id="status" hidden></p>
+    <script src="page.js"></script>
+  </body>
+</html>
