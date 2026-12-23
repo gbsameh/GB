@@ -1,11 +1,37 @@
 # Remaining work (v1)
 
+## Added in 1.4.0, and what is still open in it
+
+Shields, workspaces, read later and focus mode are built and were run here on
+Linux. Each one has limits that are real and are stated in the READMEs too.
+
+1. Element hiding applies plain CSS rules only. Procedural rules (has-text,
+   xpath), scriptlet rules (+js) and exception rules (#@#) are not applied.
+2. The two filter lists are fetched from easylist.to over HTTPS and checked to
+   be a real filter list, but there is no signature check, so a replaced file
+   would be accepted. A failed download keeps the copy shipped in the app.
+3. The blocked list on the shields page is the recent requests for the page
+   you are on, kept in memory; it is not a long-term log and it does not
+   survive a restart.
+4. A workspace stores the titles and addresses of its tabs. Opening a group
+   loads each address fresh, so form state and scroll position are not part of
+   a group.
+5. Read later saves the page as Chromium writes it (HTML plus the resources it
+   needs). A page that builds itself with scripts after load, or that streams
+   its video, can be incomplete, and nothing is fetched to fill the gap.
+6. Focus mode compares against the machine's local clock in the app's own time
+   zone. A page that is already open when a window starts is not closed; it is
+   blocked the next time it is loaded or the tab is reloaded.
+7. The whole 1.4.0 work was run on Linux. Nothing here was run on Windows, so
+   the Windows-only paths (Acrylic on Windows 11, the OS keychain, the native
+   print and save dialogs) are still unverified.
+
 Everything in the v1 scope is built and wired. What is left is listed below,
 with the honest reason each item is still open.
 
 ## Verified in this build
 - The app starts on Linux under xvfb: chrome renders RTL Arabic, the start page loads, a page navigates, the image picker window opens with the page's images, tab sleeping puts a background tab to sleep and waking it reloads it, and the data-saver banner and toolbar icon appear.
-- `npm run check` parses all 32 JavaScript files.
+- `npm run check` parses all 72 JavaScript files.
 - Not yet run: a Windows machine. The Windows steps in the README are written from the project layout, not from a run on Windows.
 
 ## Open items
