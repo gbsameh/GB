@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB - Bookmarks</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1 id="title">Bookmarks</h1>
+        <div class="spacer"></div>
+        <button id="new-folder" class="primary"></button>
+        <button id="import"></button>
+        <button id="export"></button>
+      </header>
+      <div class="layout">
+        <div class="panel" id="folders"></div>
+        <div>
+          <div class="row">
+            <span class="hint" id="count"></span>
+            <div class="spacer"></div>
+            <button id="open-all" class="ghost"></button>
+          </div>
+          <div class="list" id="list"></div>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="page.js"></script>
+  </body>
+</html>

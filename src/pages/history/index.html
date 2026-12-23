@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB - History</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1 id="title">History</h1>
+        <div class="spacer"></div>
+        <button id="clear" class="ghost"></button>
+      </header>
+      <div class="row">
+        <input type="search" id="search" />
+        <label class="hint" for="from" id="from-label"></label>
+        <input type="date" id="from" />
+        <label class="hint" for="to" id="to-label"></label>
+        <input type="date" id="to" />
+        <button id="range" class="ghost"></button>
+        <div class="spacer"></div>
+        <span class="hint" id="count"></span>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="page.js"></script>
+  </body>
+</html>
