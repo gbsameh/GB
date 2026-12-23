@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB - Downloads</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1 id="title">Downloads</h1>
+        <div class="spacer"></div>
+        <button id="resume-interrupted" class="primary" hidden></button>
+        <button id="open-folder"></button>
+        <button id="clear" class="ghost"></button>
+      </header>
+      <div class="row">
+        <span class="hint" id="summary"></span>
+        <div class="spacer"></div>
+        <span class="hint" id="count"></span>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script src="page.js"></script>
+  </body>
+</html>
