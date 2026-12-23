@@ -26,6 +26,15 @@ const SCHEMA = {
   dataSaver: { type: 'boolean', default: false },
   clearHistoryOnExit: { type: 'boolean', default: false },
   reduceMotion: { type: 'boolean', default: false },
+  shieldsAllow: { type: 'stringList', default: [], maxItems: 200, maxLength: 2048 },
+  focus: {
+    type: 'object',
+    fields: {
+      enabled: { type: 'boolean', default: false },
+      sites: { type: 'stringList', default: [], maxItems: 100, maxLength: 200 },
+      windows: { type: 'stringList', default: [], maxItems: 20, maxLength: 60 },
+    },
+  },
   transparency: {
     type: 'object',
     fields: {
@@ -168,7 +177,7 @@ function validateValue(value, spec) {
     }
     case 'stringList':
       return Array.isArray(value)
-        ? value.filter((item) => typeof item === 'string' && item.length <= 40).slice(0, spec.maxItems || 20)
+        ? value.filter((item) => typeof item === 'string' && item.length <= (spec.maxLength || 40)).slice(0, spec.maxItems || 20)
         : JSON.parse(JSON.stringify(spec.default));
     case 'plain': {
       const out = {};

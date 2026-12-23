@@ -572,6 +572,13 @@ function wire() {
     node.addEventListener('click', () => window.gb.window.control(node.dataset.win));
   }
 
+  const workspacesBtn = el('workspaces-toggle');
+  if (workspacesBtn) {
+    workspacesBtn.addEventListener('click', () => {
+      if (window.gb.workspaces) window.gb.workspaces.open();
+    });
+  }
+
   const shareBtn = el('share-toggle');
   if (shareBtn) {
     shareBtn.addEventListener('click', () => {

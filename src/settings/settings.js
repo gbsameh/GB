@@ -32,6 +32,7 @@ const S = {
   lock: {},
   lockFile: '',
   transparency: {},
+  focus: {},
 };
 
 function t(key, vars) {
@@ -470,6 +471,86 @@ function buildTranslate() {
   node.appendChild(row('translate.target', '', target, 'translation language target'));
 
   return node;
+}
+
+function buildFocus() {
+  const node = section('focus', 'focus.sectionTitle', 'focus.sectionHint');
+  const status = S.focus || {};
+  const current = status.sites || [];
+
+  const toggle = toggleButton(
+    status.enabled ? t('settings.on') : t('settings.off'),
+    status.enabled === true,
+    () => setFocusEnabled(status.enabled !== true)
+  );
+  node.appendChild(row('focus.enable', t('focus.enableHint'), toggle, 'focus mode block distract'));
+
+  const sites = document.createElement('input');
+  sites.type = 'text';
+  sites.className = 'text-input';
+  sites.value = current.join(', ');
+  sites.placeholder = 'youtube.com, x.com';
+  sites.addEventListener('change', async () => {
+    const result = await window.gbSettings.focusSites(sites.value);
+    if (result && result.focus) S.focus = result.focus;
+    showStatus(t('focus.saved'));
+    render();
+  });
+  node.appendChild(row('focus.sites', t('focus.sitesHint'), sites, 'focus sites list domains'));
+
+  const add = document.createElement('input');
+  add.type = 'text';
+  add.className = 'text-input';
+  add.placeholder = '1-5:09:00-17:00';
+  const addButton = button(t('focus.addWindow'), async () => {
+    const result = await window.gbSettings.focusAddWindow(add.value.trim());
+    if (result && result.focus) S.focus = result.focus;
+    showStatus(t(result && result.ok ? 'focus.saved' : 'focus.windowBad'));
+    add.value = '';
+    render();
+  });
+  const addWrap = document.createElement('div');
+  addWrap.className = 'slider-row';
+  addWrap.append(add, addButton);
+  node.appendChild(row('focus.windows', t('focus.windowsHint'), addWrap, 'focus windows schedule'));
+
+  const list = document.createElement('div');
+  list.className = 'checks';
+  for (const window_ of status.windows || []) {
+    const item = document.createElement('div');
+    item.className = 'list-item';
+    const label = document.createElement('span');
+    label.textContent = window_.spec + (window_.active ? ' · ' + t('focus.nowOn') : '');
+    const remove = button(t('focus.removeWindow'), async () => {
+      const result = await window.gbSettings.focusRemoveWindow(window_.spec);
+      if (result && result.focus) S.focus = result.focus;
+      render();
+    });
+    item.append(label, remove);
+    list.appendChild(item);
+  }
+  if ((status.windows || []).length) node.appendChild(list);
+
+  const now = document.createElement('p');
+  now.className = 'section-hint';
+  now.textContent = t('focus.now') + ': ' + t(status.active ? 'focus.nowOn' : 'focus.nowOff');
+  node.appendChild(now);
+  return node;
+}
+
+async function setFocusEnabled(enabled) {
+  const result = await window.gbSettings.focusEnable(enabled === true);
+  if (result && result.focus) S.focus = result.focus;
+  render();
+}
+
+async function refreshFocus() {
+  try {
+    const result = await window.gbSettings.focusStatus();
+    if (result && result.focus) S.focus = result.focus;
+  } catch (err) {
+    S.focus = {};
+  }
 }
 
 function buildTransparency() {
@@ -1113,6 +1194,7 @@ const SECTIONS = [
   ['assistant', 'sparkle', 'assistant.sectionTitle', () => buildAssistant()],
   ['lock', 'shieldOn', 'lock.sectionTitle', () => buildLock()],
   ['transparency', 'sun', 'transparency.sectionTitle', () => buildTransparency()],
+  ['focus', 'shieldOn', 'focus.sectionTitle', () => buildFocus()],
   ['passwords', 'shieldOn', 'settings.section.passwords', () => buildPasswords()],
   ['downloads', 'downloads', 'settings.section.downloads', () => buildDownloads()],
   ['tools', 'play', 'settings.section.tools', () => buildTools()],
@@ -1268,6 +1350,7 @@ async function boot() {
   }
   await refreshLock();
   await refreshTransparency();
+  await refreshFocus();
   if (data.lockFile) S.lockFile = data.lockFile;
   wire();
   render();

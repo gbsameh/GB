@@ -24,6 +24,10 @@ const PAGE_HOSTS = {
   assistant: path.join(PAGES_DIR, 'assistant'),
   share: path.join(PAGES_DIR, 'share'),
   office: path.join(PAGES_DIR, 'office'),
+  shields: path.join(PAGES_DIR, 'shields'),
+  workspaces: path.join(PAGES_DIR, 'workspaces'),
+  readlater: path.join(PAGES_DIR, 'readlater'),
+  focus: path.join(PAGES_DIR, 'focus'),
 };
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');
 const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');

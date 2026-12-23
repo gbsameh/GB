@@ -60,6 +60,11 @@ contextBridge.exposeInMainWorld('gb', {
     return () => ipcRenderer.removeListener('share:save-pdf', listener);
   },
 
+  workspaces: {
+    open: () => invoke('workspaces:open-page'),
+    saveCurrent: (name) => invoke('workspaces:save', { name }),
+  },
+
   share: {
     menu: () => invoke('share:menu'),
     link: () => invoke('share:link'),

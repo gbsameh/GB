@@ -149,6 +149,23 @@ class TabManager extends EventEmitter {
   load(tab, url) {
     if (!tab || !url) return;
     url = upgradeToHttps(url);
+    // Focus mode: a blocked site never loads, and the tab is sent to GB's own
+    // page that explains it.
+    try {
+      const focus = require('./focus');
+      const decision = focus.decide(url);
+      if (decision.blocked) {
+        url =
+          'gb://focus/?url=' +
+          encodeURIComponent(url) +
+          '&site=' +
+          encodeURIComponent(decision.site) +
+          '&until=' +
+          encodeURIComponent(String(decision.until));
+      }
+    } catch (err) {
+      /* focus mode must never break navigation */
+    }
     // A .docx or .xlsx on disk opens in GB's own viewer instead of being
     // handed to Chromium, which would download it.
     const office = require('./office');
@@ -526,6 +543,7 @@ class TabManager extends EventEmitter {
 require('./split-view')(TabManager);
 require('./assistant-panel')(TabManager);
 require('./transparency-tabs')(TabManager);
+require('./cosmetic-tabs')(TabManager);
 
 module.exports = { TabManager };
 

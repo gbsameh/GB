@@ -86,6 +86,282 @@ if (!gotLock) {
             if (active) entry.tabs.load(active, targetUrl);
             await new Promise((resolve) => setTimeout(resolve, 7000));
           }
+          if (process.env.GB_FOCUS_TEST) {
+            const focus = require('./focus');
+            const settings = require('./settings');
+            const now = new Date();
+            const day = now.getDay();
+            const minutes = now.getHours() * 60 + now.getMinutes();
+            const from = Math.max(0, minutes - 30);
+            const to = Math.min(1439, minutes + 60);
+            const pad = (value) => (value < 10 ? '0' + value : String(value));
+            const spec = day + ':' + pad(Math.floor(from / 60)) + ':' + pad(from % 60) + '-' + pad(Math.floor(to / 60)) + ':' + pad(to % 60);
+            console.log('[focus] window spec', spec);
+
+            settings.set('focus', { enabled: false, sites: [], windows: [] });
+            console.log('[focus] off by default', JSON.stringify(focus.status().enabled));
+            focus.setSites('example.com, youtube.com');
+            const added = focus.addWindow(spec);
+            console.log('[focus] add window', JSON.stringify(added.ok), 'status', JSON.stringify(focus.status()));
+            focus.setEnabled(true);
+
+            const blocked = focus.decide('https://example.com/page');
+            const allowed = focus.decide('https://wikipedia.org/');
+            console.log('[focus] decide blocked', JSON.stringify(blocked), 'other site', JSON.stringify(allowed));
+
+            const tab = entry.tabs.active();
+            entry.tabs.load(tab, 'https://example.com');
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            const landed = await tab.webContents.executeJavaScript(
+              "(function(){ return { href: location.href, title: document.getElementById('title') ? document.getElementById('title').textContent : document.title, body: document.getElementById('body') ? document.getElementById('body').textContent : '', until: document.getElementById('until') ? document.getElementById('until').textContent : '', off: document.getElementById('off') ? document.getElementById('off').textContent : '' }; })()",
+              true
+            );
+            console.log('[focus] landed on', JSON.stringify(landed));
+            await debug.capture(tab.webContents, shotBase + '-focus-blocked.png');
+
+            // the block page can turn the mode off, and then the site opens
+            await tab.webContents.executeJavaScript("(function(){ document.getElementById('off').click(); return true; })()", true);
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            console.log('[focus] after turning off: enabled', focus.status().enabled, 'tab url', tab.url);
+            await debug.capture(tab.webContents, shotBase + '-focus-off.png');
+
+            const win = require('./settings-window').open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            if (win && !win.isDestroyed()) {
+              const info = await win.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-focus'); if (!s) return { present: false }; s.scrollIntoView({ block: 'start' }); return { present: true, title: s.querySelector('h2').textContent, rows: [].slice.call(s.querySelectorAll('.row-label > div:first-child')).map(function(n){ return n.textContent; }) }; })()",
+                true
+              );
+              console.log('[focus] settings', JSON.stringify(info));
+              await new Promise((resolve) => setTimeout(resolve, 700));
+              await debug.capture(win.webContents, shotBase + '-focus-settings.png');
+            }
+          }
+          if (process.env.GB_READLATER_TEST) {
+            const readLater = require('./read-later');
+            const store = require('./store');
+            const tab = entry.tabs.active();
+            entry.tabs.load(tab, process.env.GB_READLATER_URL || 'http://127.0.0.1:8765/test/article.html');
+            await new Promise((resolve) => setTimeout(resolve, 4500));
+            // Saved through the same code path the share menu uses.
+            const saved = await readLater.save(entry, tab);
+            console.log('[rl] save', JSON.stringify(saved && { ok: saved.ok, error: saved.error, title: saved.item && saved.item.title, path: saved.item && saved.item.path }));
+
+            const page = entry.tabs.create({ url: 'gb://readlater/', activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            const listed = await page.webContents.executeJavaScript(
+              "(function(){ return { title: document.getElementById('title').textContent, subtitle: document.getElementById('subtitle').textContent, items: document.querySelectorAll('.item').length, first: (document.querySelector('.item h2') || {}).textContent || '' }; })()",
+              true
+            );
+            console.log('[rl] page', JSON.stringify(listed));
+            await debug.capture(page.webContents, shotBase + '-readlater.png');
+
+            const searchHit = await page.webContents.executeJavaScript(
+              "(function(){ var q = document.getElementById('query'); q.value = 'calm browser'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()",
+              true
+            );
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const hit = await page.webContents.executeJavaScript("(function(){ return document.querySelectorAll('.item').length; })()", true);
+            const miss = await page.webContents.executeJavaScript(
+              "(function(){ var q = document.getElementById('query'); q.value = 'zzzznothing'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()",
+              true
+            );
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const missCount = await page.webContents.executeJavaScript("(function(){ return { items: document.querySelectorAll('.item').length, empty: document.getElementById('empty').textContent }; })()", true);
+            console.log('[rl] search', searchHit, 'hits', hit, 'miss', JSON.stringify(missCount));
+
+            const item = store.readLaterList()[0];
+            if (item) {
+              const opened = readLater.open(entry, item.id);
+              await new Promise((resolve) => setTimeout(resolve, 2500));
+              const offline = await entry.tabs.active().webContents.executeJavaScript(
+                "(function(){ return { url: location.href, title: document.title, text: (document.body.innerText || '').slice(0, 80) }; })()",
+                true
+              );
+              console.log('[rl] opened offline copy', JSON.stringify(opened && opened.ok), JSON.stringify(offline));
+              await debug.capture(entry.tabs.active().webContents, shotBase + '-readlater-open.png');
+              const removed = readLater.remove(item.id);
+              console.log('[rl] remove', JSON.stringify(removed), 'left', store.readLaterList().length);
+            }
+          }
+          if (process.env.GB_WORKSPACE_TEST) {
+            const store = require('./store');
+            const tab = entry.tabs.active();
+            entry.tabs.load(tab, 'https://example.com');
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            entry.tabs.create({ url: 'https://example.org', activate: false });
+            entry.tabs.create({ url: 'gb://start/', activate: false });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const saved = store.saveWorkspace({ name: 'Morning reading', tabs: require('./ipc').openTabsForTest ? [] : undefined });
+            console.log('[ws] direct save', JSON.stringify(saved && saved.ok), saved && saved.workspace ? saved.workspace.tabs.length : 'n/a');
+
+            const page = entry.tabs.create({ url: 'gb://workspaces/', activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const listed = await page.webContents.executeJavaScript(
+              "(function(){ return { title: document.getElementById('title').textContent, cards: document.querySelectorAll('.card').length, names: [].slice.call(document.querySelectorAll('.card h2')).map(function(n){ return n.textContent; }), rows: document.querySelectorAll('.tabs li').length }; })()",
+              true
+            );
+            console.log('[ws] page', JSON.stringify(listed));
+
+            // save the current window's tabs through the page button
+            await page.webContents.executeJavaScript(
+              "(function(){ document.getElementById('name').value = 'Work'; document.getElementById('save').click(); return true; })()",
+              true
+            );
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const afterSave = await page.webContents.executeJavaScript(
+              "(function(){ return { cards: document.querySelectorAll('.card').length, names: [].slice.call(document.querySelectorAll('.card h2')).map(function(n){ return n.textContent; }) }; })()",
+              true
+            );
+            console.log('[ws] after save from page', JSON.stringify(afterSave));
+            await debug.capture(page.webContents, shotBase + '-workspaces.png');
+
+            const list = store.workspaces();
+            const work = list.find((item) => item.name === 'Work');
+            console.log('[ws] work group tabs', work ? JSON.stringify(work.tabs.map((t) => t.url)) : 'missing');
+
+            if (work) {
+              const before = entry.tabs.tabs.size;
+              const opened = store.findWorkspace(work.id);
+              let created = 0;
+              for (const item of opened.tabs) {
+                entry.tabs.create({ url: item.url, activate: false });
+                created += 1;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 2500));
+              console.log('[ws] open all created', created, 'tabs before', before, 'after', entry.tabs.tabs.size);
+
+              const added = store.addTabToWorkspace(work.id, { url: 'https://example.net', title: 'Example Net' });
+              const removedTab = store.removeTabFromWorkspace(work.id, 'https://example.org');
+              const renamed = store.renameWorkspace(work.id, 'Work and research');
+              console.log('[ws] add', added.ok, 'remove', removedTab.ok, 'rename', renamed.ok, 'count now', store.findWorkspace(work.id).tabs.length);
+              await page.webContents.reload();
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+              const refreshed = await page.webContents.executeJavaScript(
+                "(function(){ return { names: [].slice.call(document.querySelectorAll('.card h2')).map(function(n){ return n.textContent; }), rows: document.querySelectorAll('.tabs li').length }; })()",
+                true
+              );
+              console.log('[ws] page after edits', JSON.stringify(refreshed));
+              await debug.capture(page.webContents, shotBase + '-workspaces-edit.png');
+              const deleted = store.removeWorkspace(work.id);
+              console.log('[ws] delete', deleted.ok, 'left', store.workspaces().length);
+            }
+          }
+          if (process.env.GB_SHIELD2_TEST) {
+            const settings = require('./settings');
+            settings.set('dataSaver', false);
+            settings.set('shieldsAllow', []);
+            const lists = require('./filter-lists');
+            const adblock = require('./adblock');
+            console.log('[lists] before', JSON.stringify(lists.status()));
+            const updated = await lists.update();
+            console.log('[lists] update', JSON.stringify(updated));
+            console.log('[lists] after', JSON.stringify(lists.status()));
+            await adblock.reload();
+            require('./cosmetic').reset();
+            console.log('[lists] engines reloaded, ready', adblock.isReady());
+
+            const tab = entry.tabs.active();
+            entry.tabs.load(tab, process.env.GB_SHIELD_URL || 'http://127.0.0.1:8765/test/ads.html');
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            const blocked = adblock.blockedFor({ webContentsId: tab.webContents.id, limit: 10 });
+            console.log('[lists] blocked rows', blocked.length, JSON.stringify(blocked.slice(0, 3)));
+            console.log('[lists] tab counts', JSON.stringify(adblock.tabCounts(tab.webContents.id)));
+
+            const host = '127.0.0.1';
+            const page = entry.tabs.create({ url: 'gb://shields/?site=' + encodeURIComponent(host) + '&tab=' + encodeURIComponent(String(tab.webContents.id)), activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const panel = await page.webContents.executeJavaScript(
+              "(function(){ return { title: document.getElementById('title').textContent, lists: document.getElementById('lists').textContent, rows: document.querySelectorAll('#rows tr').length, firstUrl: (document.querySelector('#rows td.url') || {}).textContent || '' }; })()",
+              true
+            );
+            console.log('[lists] panel', JSON.stringify(panel));
+            await debug.capture(page.webContents, shotBase + '-shields.png');
+
+            if (blocked.length) {
+              const target = blocked[0].url;
+              const allowed = adblock.allowRequest(target);
+              console.log('[lists] allow', JSON.stringify(allowed), 'list', JSON.stringify(adblock.allowList()));
+              const mark = Date.now();
+              entry.tabs.load(tab, process.env.GB_SHIELD_URL || 'http://127.0.0.1:8765/test/ads.html');
+              await new Promise((resolve) => setTimeout(resolve, 4000));
+              const after = adblock.blockedFor({ webContentsId: tab.webContents.id, limit: 20 });
+              const fresh = after.filter((row) => row.at >= mark);
+              console.log('[lists] after allowing one: fresh blocked rows', fresh.length, 'same url still blocked', fresh.some((row) => row.url === target), 'urls', JSON.stringify(fresh.map((row) => row.url)));
+            }
+          }
+          if (process.env.GB_COSMETIC_PERF) {
+            const settings = require('./settings');
+            const adblock = require('./adblock');
+            settings.set('dataSaver', false);
+            const url = process.env.GB_COSMETIC_URL || 'http://127.0.0.1:8765/test/ads2.html';
+            const tab = entry.tabs.active();
+            const once = () => new Promise((resolve) => tab.webContents.once('did-finish-load', resolve));
+            const measure = async (label, iterations) => {
+              const times = [];
+              for (let i = 0; i < iterations; i += 1) {
+                const finished = once();
+                const started = Date.now();
+                entry.tabs.load(tab, url);
+                await finished;
+                times.push(Date.now() - started);
+                await new Promise((resolve) => setTimeout(resolve, 600));
+              }
+              times.sort((a, b) => a - b);
+              const median = times[Math.floor(times.length / 2)];
+              console.log('[cosmetic-perf]', label, 'median', median, 'ms', 'all', JSON.stringify(times));
+              return median;
+            };
+            settings.set('shields.ads', true);
+            settings.set('shields.trackers', true);
+            const withShields = await measure('shields on (network + element hiding)', 6);
+            settings.set('shields.ads', false);
+            settings.set('shields.trackers', false);
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const withoutShields = await measure('shields off', 6);
+            settings.set('shields.ads', true);
+            settings.set('shields.trackers', true);
+            console.log('[cosmetic-perf] difference', withShields - withoutShields, 'ms');
+          }
+          if (process.env.GB_COSMETIC_TEST) {
+            const settings = require('./settings');
+            settings.set('dataSaver', false);
+            const tab = entry.tabs.active();
+            entry.tabs.load(tab, process.env.GB_COSMETIC_URL || 'http://127.0.0.1:8765/test/ads2.html');
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            const before = await tab.webContents.executeJavaScript(
+              "(function(){ function vis(id){ var n = document.getElementById(id); if (!n) return 'missing'; var s = getComputedStyle(n); return s.display + '/' + s.visibility; } var ads = document.querySelector('.adsbygoogle'); return { ad160: vis('AD_160'), adBanner: vis('ad-banner-top'), adsbygoogle: ads ? getComputedStyle(ads).display : 'missing', content: vis('content'), rules: document.styleSheets.length }; })()",
+              true
+            );
+            console.log('[cosmetic] computed', JSON.stringify(before));
+            const applied = entry.tabs.applyCosmetic(tab);
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            const after = await tab.webContents.executeJavaScript(
+              "(function(){ function vis(id){ var n = document.getElementById(id); if (!n) return 'missing'; var s = getComputedStyle(n); return s.display + '/' + s.visibility; } var ads = document.querySelector('.adsbygoogle'); return { ad160: vis('AD_160'), adBanner: vis('ad-banner-top'), adsbygoogle: ads ? getComputedStyle(ads).display : 'missing', content: vis('content') }; })()",
+              true
+            );
+            console.log('[cosmetic] applied', JSON.stringify(applied), 'now', JSON.stringify(after));
+            const started = Date.now();
+            const css = require('./cosmetic').stylesFor('https://www.example.com/x');
+            console.log('[cosmetic] stylesheet bytes', css.length, 'built in', Date.now() - started, 'ms', 'status', JSON.stringify(require('./cosmetic').status()));
+            await debug.capture(tab.webContents, shotBase + '-cosmetic.png');
+          }
+          if (process.env.GB_SHIELD_TEST) {
+            const adblock = require('./adblock');
+            const settings = require('./settings');
+            settings.set('dataSaver', false);
+            const tab = entry.tabs.active();
+            const before = adblock.stateFor('127.0.0.1');
+            console.log('[shield] dataSaver now', settings.get('dataSaver'));
+            entry.tabs.load(tab, process.env.GB_SHIELD_URL || 'file:///workspace/sameh-browser/test/ads.html');
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            const after = adblock.stateFor('127.0.0.1');
+            const totals = adblock.stats();
+            console.log('[shield] before', JSON.stringify(before.blocked), 'after', JSON.stringify(after.blocked), 'total', totals.total);
+            const site = adblock.stateFor('127.0.0.1', tab.webContents.id);
+            console.log('[shield] site state', JSON.stringify({ ready: site.ready, ads: site.blocked, global: site.global }));
+            await debug.capture(tab.webContents, shotBase + '-shield.png');
+          }
           if (process.env.GB_EDIT_TEST) {
             const writer = require('./office-write');
             const officeParser = require('./office');

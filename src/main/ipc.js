@@ -29,6 +29,7 @@ const downloadQueue = require('./download-queue');
 const assistant = require('./assistant');
 const lock = require('./lock');
 const office = require('./office');
+const focus = require('./focus');
 
 // Reader defaults, overridable from settings.
 function readerSettings() {
@@ -63,6 +64,43 @@ async function readActiveSelection(entry) {
   } catch (err) {
     return '';
   }
+}
+
+// The tabs of one window, in strip order, as workspaces store them.
+// Focus mode: a blocked site never loads. The tab goes to GB's own page
+// instead, which says which site and until when, and can turn the mode off.
+function focusTargetFor(url) {
+  const decision = focus.decide(url);
+  if (!decision.blocked) return null;
+  return {
+    url: 'gb://focus/?url=' + encodeURIComponent(url) + '&site=' + encodeURIComponent(decision.site) + '&until=' + encodeURIComponent(String(decision.until)),
+    decision: decision,
+  };
+}
+
+// Re-checks every open tab, so a window that starts while a tab is already
+// sitting on a blocked site still takes effect.
+function recheckFocus() {
+  for (const entry of browserWindows.all()) {
+    for (const tab of entry.tabs.tabs.values()) {
+      const target = focusTargetFor(tab.url);
+      if (!target) continue;
+      if (String(tab.url || '').indexOf('gb://focus') === 0) continue;
+      entry.tabs.load(tab, target.url);
+    }
+  }
+}
+
+function openTabsOf(entry) {
+  const tabs = [];
+  for (const tab of entry.tabs.tabs.values()) {
+    const url = tab.url || '';
+    if (!/^https?:|^file:|^gb:/i.test(url)) continue;
+    // The workspaces page itself is never part of a saved set.
+    if (url.indexOf('gb://workspaces') === 0) continue;
+    tabs.push({ url: url, title: tab.title || url });
+  }
+  return tabs;
 }
 
 function suggestedPdfName(tab) {
@@ -305,6 +343,142 @@ function registerTabs() {
 }
 
 function registerAdblock() {
+  // --- focus mode ---------------------------------------------------------
+  handle('focus:status', () => ({ ok: true, focus: focus.status() }));
+
+  handle('focus:enable', (event, payload) => {
+    const state = focus.setEnabled(payload && payload.enabled === true);
+    if (state.enabled) recheckFocus();
+    return { ok: true, focus: state };
+  });
+
+  handle('focus:sites', (event, payload) => ({ ok: true, focus: focus.setSites(payload && payload.text) }));
+
+  handle('focus:add-window', (event, payload) => {
+    const result = focus.addWindow(payload && payload.spec);
+    recheckFocus();
+    return result;
+  });
+
+  handle('focus:remove-window', (event, payload) => {
+    const result = focus.removeWindow(payload && payload.spec);
+    recheckFocus();
+    return result;
+  });
+
+  // --- read later ---------------------------------------------------------
+  handle('readlater:list', (event, payload) => {
+    const readLater = require('./read-later');
+    const items = payload && payload.query ? readLater.search(payload.query) : readLater.list();
+    return { ok: true, items: items, status: readLater.status() };
+  });
+
+  handle('readlater:save', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    return require('./read-later').save(entry);
+  });
+
+  handle('readlater:open', (event, payload) => {
+    const entry = entryOf(event);
+    return require('./read-later').open(entry, String((payload && payload.id) || ''));
+  });
+
+  handle('readlater:remove', (event, payload) =>
+    require('./read-later').remove(String((payload && payload.id) || ''))
+  );
+
+  handle('readlater:open-page', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    entry.tabs.create({ url: 'gb://readlater/', activate: true });
+    return { ok: true };
+  });
+
+  // --- workspaces ---------------------------------------------------------
+  handle('workspaces:open-page', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    entry.tabs.create({ url: 'gb://workspaces/', activate: true });
+    return { ok: true };
+  });
+
+  handle('workspaces:list', () => ({ ok: true, workspaces: store.workspaces() }));
+
+  handle('workspaces:save', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tabs = payload && Array.isArray(payload.tabs) ? payload.tabs : openTabsOf(entry);
+    return store.saveWorkspace({ name: payload && payload.name, tabs: tabs });
+  });
+
+  handle('workspaces:open', (event, payload) => {
+    const entry = entryOf(event);
+    const workspace = store.findWorkspace(String((payload && payload.id) || ''));
+    if (!entry || !workspace) return { ok: false, error: 'not-found' };
+    const tabs = workspace.tabs.slice(0, 30);
+    tabs.forEach((tab, index) => {
+      entry.tabs.create({ url: tab.url, activate: index === 0 });
+    });
+    return { ok: true, opened: tabs.length };
+  });
+
+  handle('workspaces:rename', (event, payload) =>
+    store.renameWorkspace(String((payload && payload.id) || ''), payload && payload.name)
+  );
+
+  handle('workspaces:remove', (event, payload) => store.removeWorkspace(String((payload && payload.id) || '')));
+
+  handle('workspaces:add-tab', (event, payload) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    const target = (payload && payload.tab) || (tab ? { url: tab.url, title: tab.title } : null);
+    if (!target) return { ok: false, error: 'no-tab' };
+    return store.addTabToWorkspace(String((payload && payload.id) || ''), target);
+  });
+
+  handle('workspaces:remove-tab', (event, payload) =>
+    store.removeTabFromWorkspace(String((payload && payload.id) || ''), String((payload && payload.url) || ''))
+  );
+
+  // --- shields: filter lists and the blocked log -------------------------
+  handle('shields:lists', () => ({ ok: true, lists: require('./filter-lists').status() }));
+
+  handle('shields:update-lists', async () => {
+    const lists = require('./filter-lists');
+    const result = await lists.update();
+    if (result.lists.ads && result.lists.ads.ok) {
+      await adblock.reload();
+      require('./cosmetic').reset();
+      for (const entry of browserWindows.all()) {
+        if (entry.tabs && typeof entry.tabs.applyCosmetic === 'function') entry.tabs.applyCosmetic();
+      }
+    }
+    return { ok: result.ok, result: result, lists: lists.status() };
+  });
+
+  handle('shields:blocked', (event, payload) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    const asked = payload || {};
+    const rows = adblock.blockedFor({
+      webContentsId: asked.tab != null ? Number(asked.tab) : tab && tab.webContents ? tab.webContents.id : undefined,
+      host: asked.site || undefined,
+      limit: asked.limit,
+    });
+    return { ok: true, blocked: rows, site: asked.site || activeHost(entry) };
+  });
+
+  handle('shields:allow', (event, payload) => {
+    const result = adblock.allowRequest(payload && payload.url);
+    return result;
+  });
+
+  handle('shields:forget', (event, payload) => {
+    const result = adblock.forgetAllowed(payload && payload.url);
+    return result;
+  });
+
   handle('adblock:state', (event) => {
     const entry = entryOf(event);
     if (!entry) return { ok: false };
@@ -316,6 +490,11 @@ function registerAdblock() {
     if (!entry) return { ok: false };
     const state = adblock.toggleSite(activeHost(entry));
     entry.tabs.nav('reload');
+    // Turning shields off for a site has to take the hidden elements back too,
+    // otherwise the page would stay broken with no way to see it.
+    for (const other of browserWindows.all()) {
+      if (other.tabs && typeof other.tabs.applyCosmetic === 'function') other.tabs.applyCosmetic();
+    }
     return { ok: true, adblock: state };
   });
 
@@ -862,6 +1041,17 @@ function registerAdblock() {
         },
       },
       { type: 'separator' },
+      {
+        label: i18n.t('readlater.save'),
+        click: () => {
+          require('./read-later').save(entry).catch(() => {});
+        },
+      },
+      {
+        label: i18n.t('readlater.openPage'),
+        click: () => entry.tabs.create({ url: 'gb://readlater/', activate: true }),
+      },
+      { type: 'separator' },
       { label: i18n.t('share.print'), click: () => { if (tab.webContents && !tab.webContents.isDestroyed()) tab.webContents.print({}, () => {}); } },
       { label: i18n.t('share.savePdf'), click: () => { saveActiveAsPdf(entry).catch(() => {}); } },
     ];
@@ -998,6 +1188,9 @@ function registerAdblock() {
     const entry = entryOf(event);
     const state = adblock.toggleGlobal(!!payload.enabled);
     if (entry) entry.tabs.nav('reload');
+    for (const other of browserWindows.all()) {
+      if (other.tabs && typeof other.tabs.applyCosmetic === 'function') other.tabs.applyCosmetic();
+    }
     browserWindows.broadcastAdblock();
     return { ok: true, adblock: state };
   });
@@ -1469,12 +1662,25 @@ function registerTools() {
       enabled: !!origin,
       click: () => {
         adblock.setOverride(origin, key, !state.effective[key]);
+        for (const other of browserWindows.all()) {
+          if (other.tabs && typeof other.tabs.applyCosmetic === 'function') other.tabs.applyCosmetic();
+        }
         entry.tabs.nav('reload');
         browserWindows.broadcastAdblock();
       },
     });
     const template = [
       { label: i18n.t('shield.blockedCount', { n: state.blocked.total }), enabled: false },
+      { type: 'separator' },
+      {
+        label: i18n.t('shields.showBlocked'),
+        click: () => {
+          const host = activeHost(entry) || '';
+          const tab = entry.tabs.active();
+          const tabId = tab && tab.webContents ? tab.webContents.id : '';
+          entry.tabs.create({ url: 'gb://shields/?site=' + encodeURIComponent(host) + '&tab=' + encodeURIComponent(String(tabId)), activate: true });
+        },
+      },
       { type: 'separator' },
       toggle('ads', 'shields.ads'),
       toggle('trackers', 'shields.trackers'),

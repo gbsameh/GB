@@ -116,6 +116,10 @@
       outline:
         '<rect x="4.6" y="8.6" width="10.8" height="10.8" rx="1.4"/><path d="M8.6 8.6V6.2A1.6 1.6 0 0 1 10.2 4.6h7.2A1.6 1.6 0 0 1 19 6.2v7.2a1.6 1.6 0 0 1-1.6 1.6h-2.4"/>',
     },
+    grid: {
+      outline:
+        '<rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4"/>',
+    },
     share: {
       outline:
         '<path d="M8.5 13.5l7-4"/><path d="M8.5 10.5l7 4"/><circle cx="6" cy="12" r="2.2"/><circle cx="17.5" cy="6.5" r="2.2"/><circle cx="17.5" cy="17.5" r="2.2"/>',
