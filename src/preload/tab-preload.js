@@ -388,6 +388,14 @@ function boot() {
     if (privacy.fingerprinting) applyFingerprintHardening();
     scan();
     watch();
+    // Voices arrive asynchronously in Chromium; report now and again when the
+    // list changes, so the menu knows whether reading aloud is possible here.
+    reportSpeech();
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.addEventListener('voiceschanged', () => reportSpeech());
+    } catch (err) {
+      /* older engines have no event; the first report stands */
+    }
   });
 }
 
@@ -652,6 +660,243 @@ ipcRenderer.on('translate:command', (event, payload) => {
   else translatePage().then(reply).catch(() => reply({ ok: false, error: 'unavailable' }));
 });
 
+
+/* ---------- reading aloud ----------
+ * The machine's own voices, through the page's speech engine. Nothing is sent
+ * anywhere, no service is involved. A machine with no voices reports zero, and
+ * the right-click menu then leaves the entry out instead of offering a button
+ * that would stay silent.
+ */
+function voices() {
+  try {
+    if (!window.speechSynthesis) return [];
+    const list = window.speechSynthesis.getVoices();
+    return Array.isArray(list) ? list : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+function reportSpeech(extra) {
+  let count = 0;
+  try {
+    count = voices().length;
+  } catch (err) {
+    count = 0;
+  }
+  ipcRenderer.invoke('speech:state', Object.assign({ voices: count }, extra || {})).catch(() => {});
+}
+
+let currentUtterance = null;
+
+function stopSpeaking() {
+  try {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  } catch (err) {
+    /* no speech engine on this machine */
+  }
+  currentUtterance = null;
+  reportSpeech({ speaking: false });
+}
+
+function speak(text, lang) {
+  if (!text) return { ok: false, error: 'nothing' };
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return { ok: false, error: 'no-speech' };
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const wanted = String(lang || document.documentElement.lang || 'en').toLowerCase();
+    utterance.lang = wanted;
+    const list = voices();
+    const match =
+      list.find((voice) => String(voice.lang || '').toLowerCase() === wanted) ||
+      list.find((voice) => String(voice.lang || '').toLowerCase().indexOf(wanted.slice(0, 2)) === 0);
+    if (match) utterance.voice = match;
+    utterance.onend = () => {
+      currentUtterance = null;
+      reportSpeech({ speaking: false });
+    };
+    utterance.onerror = () => {
+      currentUtterance = null;
+      reportSpeech({ speaking: false });
+    };
+    currentUtterance = utterance;
+    window.speechSynthesis.speak(utterance);
+    reportSpeech({ speaking: true });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+}
+
+ipcRenderer.on('speech:speak', (event, payload) => {
+  speak(String((payload && payload.text) || '').slice(0, 6000), payload && payload.lang);
+});
+
+ipcRenderer.on('speech:stop', () => stopSpeaking());
+
+/* ---------- translating a selection ----------
+ * A small card near the selection. It lives in a shadow root, so the page's
+ * own CSS cannot reach it and it cannot disturb the page's layout.
+ */
+let selectionCard = null;
+
+function closeSelectionCard() {
+  if (selectionCard && selectionCard.host && selectionCard.host.parentNode) {
+    selectionCard.host.parentNode.removeChild(selectionCard.host);
+  }
+  selectionCard = null;
+}
+
+function selectionAnchorRect() {
+  try {
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount) {
+      const rect = selection.getRangeAt(0).getBoundingClientRect();
+      if (rect && (rect.width || rect.height)) return rect;
+    }
+  } catch (err) {
+    /* no selection left, fall back to the middle of the screen */
+  }
+  return { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0, bottom: window.innerHeight / 2 };
+}
+
+function openSelectionCard(labels, dir) {
+  closeSelectionCard();
+  const host = document.createElement('div');
+  host.setAttribute('data-gb-selection-card', '');
+  Object.assign(host.style, {
+    position: 'fixed',
+    zIndex: '2147483647',
+    inset: '0',
+    width: '0',
+    height: '0',
+    margin: '0',
+    padding: '0',
+    border: '0',
+    pointerEvents: 'none',
+  });
+  const shadow = host.attachShadow ? host.attachShadow({ mode: 'closed' }) : host;
+  const card = document.createElement('div');
+  const accent = tokens['--accent'] || '#3DDC97';
+  const surface = tokens['--surface'] || '#151A21';
+  const border = tokens['--border'] || '#2A3441';
+  const text = tokens['--text'] || '#E8EDF4';
+  const muted = tokens['--muted'] || '#9AA7B8';
+  Object.assign(card.style, {
+    position: 'absolute',
+    pointerEvents: 'auto',
+    maxWidth: '360px',
+    minWidth: '220px',
+    padding: '12px 14px',
+    borderRadius: '12px',
+    border: '1px solid ' + border,
+    background: surface,
+    color: text,
+    font: '14px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif',
+    boxShadow: '0 18px 40px rgba(0,0,0,0.45)',
+    direction: dir === 'rtl' ? 'rtl' : 'ltr',
+    textAlign: dir === 'rtl' ? 'right' : 'left',
+  });
+
+  const head = document.createElement('div');
+  Object.assign(head.style, {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '10px',
+    marginBottom: '6px',
+  });
+  const title = document.createElement('span');
+  title.textContent = labels.title || '';
+  Object.assign(title.style, { color: muted, fontSize: '12px', letterSpacing: '0.02em' });
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '\u00d7';
+  close.setAttribute('aria-label', labels.close || 'close');
+  Object.assign(close.style, {
+    border: '0',
+    background: 'transparent',
+    color: muted,
+    fontSize: '18px',
+    lineHeight: '1',
+    cursor: 'pointer',
+    padding: '0 2px',
+  });
+  close.addEventListener('click', () => closeSelectionCard());
+  head.appendChild(title);
+  head.appendChild(close);
+
+  const body = document.createElement('div');
+  body.textContent = labels.loading || '...';
+  Object.assign(body.style, { whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '240px', overflow: 'auto' });
+
+  const foot = document.createElement('div');
+  Object.assign(foot.style, { display: 'flex', justifyContent: 'flex-end', marginTop: '8px' });
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.textContent = labels.copy || 'copy';
+  Object.assign(copy.style, {
+    border: '1px solid ' + border,
+    background: 'transparent',
+    color: accent,
+    borderRadius: '8px',
+    padding: '3px 10px',
+    font: 'inherit',
+    cursor: 'pointer',
+  });
+  copy.addEventListener('click', () => {
+    try {
+      navigator.clipboard.writeText(body.textContent || '');
+      copy.textContent = labels.copied || copy.textContent;
+    } catch (err) {
+      /* the clipboard may be blocked; the text is still on screen */
+    }
+  });
+  foot.appendChild(copy);
+
+  card.appendChild(head);
+  card.appendChild(body);
+  card.appendChild(foot);
+  shadow.appendChild(card);
+
+  const rect = selectionAnchorRect();
+  const width = 360;
+  let left = rect.left + rect.width / 2 - width / 2;
+  left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
+  let top = rect.bottom + 10;
+  if (top > window.innerHeight - 160) top = Math.max(12, rect.top - 170);
+  card.style.left = Math.round(left) + 'px';
+  card.style.top = Math.round(top) + 'px';
+
+  (document.body || document.documentElement).appendChild(host);
+  selectionCard = { host, body };
+  return { body };
+}
+
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key === 'Escape') closeSelectionCard();
+  },
+  true
+);
+
+ipcRenderer.on('selection:translate', async (event, payload) => {
+  const text = String((payload && payload.text) || '').slice(0, 1200);
+  if (!text) return;
+  const labels = (payload && payload.labels) || {};
+  const card = openSelectionCard(labels, payload && payload.dir);
+  let result = null;
+  try {
+    result = await ipcRenderer.invoke('translate:texts', { texts: [text], url: location.href });
+  } catch (err) {
+    result = null;
+  }
+  const translated = result && result.ok && result.translations && result.translations[0];
+  card.body.textContent = translated || labels.failed || '';
+  if (!translated) card.body.style.color = tokens['--danger'] || '#F0806A';
+});
 
 /* ---------- reader mode ----------
  * The article is taken from this page's own DOM: the densest block of

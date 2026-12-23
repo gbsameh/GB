@@ -54,6 +54,8 @@ class TabManager extends EventEmitter {
     this.disposed = false;
     this.videoFullscreen = false;
     this.savedChromeHeight = this.chromeHeight;
+    // Most recently closed last; Ctrl+Shift+T walks back through it.
+    this.closedStack = [];
 
     if (typeof this.initSplit === 'function') this.initSplit();
     if (typeof this.initPanel === 'function') this.initPanel();
@@ -128,6 +130,10 @@ class TabManager extends EventEmitter {
       loading: true,
       favicon: null,
       error: null,
+      // Filled in by the page's own preload: how many voices the machine has,
+      // and whether it is reading aloud right now.
+      speechVoices: 0,
+      speaking: false,
     };
 
     this.tabs.set(id, tab);
@@ -286,7 +292,14 @@ class TabManager extends EventEmitter {
       return { action: 'deny' };
     });
 
-    wc.on('context-menu', () => this.emit('page-context-menu', tab));
+    // The click details (link, image, selection, edit flags) decide what the
+    // menu offers, so they travel with the event.
+    wc.on('context-menu', (event, params) => this.emit('page-context-menu', tab, params || {}));
+
+    wc.on('found-in-page', (event, result) => {
+      if (!result) return;
+      this.emit('found-in-page', tab, result);
+    });
 
     wc.on('before-input-event', (event, input) => {
       // Any key in a page counts as the user being there, for auto-minimize.
@@ -400,6 +413,10 @@ class TabManager extends EventEmitter {
 
     const index = this.order.indexOf(id);
     const wasActive = this.activeId === id;
+    if (tab.url) {
+      this.closedStack.push({ url: tab.url, title: tab.title || '' });
+      if (this.closedStack.length > 20) this.closedStack.shift();
+    }
     this.tabs.delete(id);
     if (index !== -1) this.order.splice(index, 1);
     adblock.forgetSite(tab.webContents.id);
@@ -438,6 +455,51 @@ class TabManager extends EventEmitter {
 
   closeActive() {
     if (this.activeId != null) this.close(this.activeId);
+  }
+
+  // Reopening is a fresh load of the address the tab had; history inside the
+  // old tab is gone with it, which is what Chromium does for a closed tab too.
+  reopenClosed() {
+    while (this.closedStack.length) {
+      const entry = this.closedStack.pop();
+      if (entry && entry.url) {
+        this.create({ url: entry.url, activate: true });
+        return { ok: true, url: entry.url };
+      }
+    }
+    return { ok: false, reason: 'none' };
+  }
+
+  // Find in page. The request id is Chromium's own, so a second search while
+  // the first is still running cannot mix results.
+  find(text, options = {}) {
+    const tab = this.active();
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false, error: 'no-tab' };
+    const query = String(text || '');
+    if (!query) {
+      this.stopFind();
+      return { ok: true, cleared: true };
+    }
+    try {
+      tab.webContents.findInPage(query, {
+        forward: options.forward !== false,
+        findNext: options.findNext === true,
+      });
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+    return { ok: true };
+  }
+
+  stopFind() {
+    const tab = this.active();
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false };
+    try {
+      tab.webContents.stopFindInPage('clearSelection');
+    } catch (err) {
+      return { ok: false };
+    }
+    return { ok: true };
   }
 
   cycle(direction) {

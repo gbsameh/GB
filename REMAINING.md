@@ -1,5 +1,42 @@
 # Remaining work (v1)
 
+## Added in 1.6.0: right-click menus, find in page, incremental updates
+
+Built and run here on Linux under Xvfb with xfwm4, driven with real X input
+events (xdotool), with the native menus photographed from the X screen because
+a native menu is not part of any page capture. Open items:
+
+1. The menus are Electron's native menus. That is what makes copy and paste go
+   through the real system clipboard, and what makes them look like Windows
+   menus on Windows. The price is that the panel itself is drawn by the
+   platform: in Arabic the labels read right to left and are right aligned, but
+   the panel is not mirrored the way the HTML interface is. Electron exposes no
+   API for mirroring a native menu.
+2. Read aloud appears only where the machine reports voices. This machine has
+   none, so the entry was verified absent; that it speaks on a Windows machine
+   with SAPI voices was not verified here.
+3. Print and Save as PDF open the system dialogs, which were not automated in
+   this run. The code path is the same one the share menu already used.
+4. View page source opens Chromium's own viewer. It was verified that this
+   Electron build renders view-source: (a probe loaded example.com and read the
+   source text back); the address bar still treats a typed view-source: string
+   as a search, which is unchanged from before.
+5. Incremental updates depend on two things being true at release time: the
+   release publishes GB-Setup-<version>.exe.blockmap (all releases so far do)
+   and the running install has its own installer at
+   %LOCALAPPDATA%\gb-browser-updater\installer.exe. electron-builder's
+   installer writes that copy itself (installer.nsh copies $EXEPATH there), so
+   an install made by hand from the setup file still has a base to patch
+   against. The real 1.4.0 -> 1.5.0 pair measured 6.90 MB of changed blocks out
+   of 120.24 MB, about 7.15 MB with both blockmaps. The 1.5.0 -> 1.6.0 number
+   cannot be measured until 1.6.0 is published; the app now reports the mode and
+   the size it actually used.
+6. The updater's own choice between differential and full is read from the
+   library's log lines (scripts/test-update-log.js checks the parsing against
+   the exact strings electron-updater 6.6.2 writes). A real differential
+   download over GitHub was not run here: that needs a Windows install with a
+   published newer release.
+
 ## Added in 1.5.0: auto-minimize when idle
 
 Built and run here on Linux under Xvfb with a real window manager. Open items:

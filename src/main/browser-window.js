@@ -3,7 +3,7 @@
 // Creates browser windows: the frameless window that hosts the chrome UI and
 // the tab views, plus the wiring between the two.
 
-const { BrowserWindow, Menu, session } = require('electron');
+const { BrowserWindow, session } = require('electron');
 const path = require('path');
 
 const config = require('./config');
@@ -16,8 +16,8 @@ const media = require('./media-sniffer');
 const downloads = require('./downloads');
 const { TabManager } = require('./tabs');
 const debug = require('./debug');
-const imageSaver = require('./image-saver');
 const { actionFor } = require('./shortcuts');
+const contextMenu = require('./context-menu');
 const autoMinimize = require('./auto-minimize');
 
 const windows = new Map(); // window id -> entry
@@ -72,6 +72,17 @@ function entryOfWebContents(webContents) {
   return null;
 }
 
+function tabOfWebContents(webContents) {
+  if (!webContents) return null;
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    for (const tab of entry.tabs.tabs.values()) {
+      if (tab.webContents === webContents) return tab;
+    }
+  }
+  return null;
+}
+
 function firstWindow() {
   for (const entry of windows.values()) {
     if (!entry.win.isDestroyed()) return entry;
@@ -90,6 +101,12 @@ function handleShortcut(entry, action) {
   switch (action) {
     case 'new-tab':
       tabs.create();
+      break;
+    case 'reopen-tab':
+      tabs.reopenClosed();
+      break;
+    case 'find':
+      send(entry, 'find:open');
       break;
     case 'close-tab':
       tabs.closeActive();
@@ -233,7 +250,7 @@ async function createBrowserWindow(options = {}) {
   const sleepMinutes = Number(settings.get('tabs.sleepMinutes')) || 0;
   const sleepMs = process.env.GB_SLEEP_MS ? Number(process.env.GB_SLEEP_MS) : sleepMinutes * 60000;
   const tabs = new TabManager(win, { session: ses, incognito, tor: isTor, sleepMs });
-  const entry = { win, tabs, session: ses, incognito, tor: isTor, id: win.id };
+  const entry = { win, tabs, session: ses, incognito, tor: isTor, id: win.id, findOpen: false };
   windows.set(win.id, entry);
 
   tabs.on('changed', () => send(entry, 'tabs:state', tabs.state()));
@@ -254,24 +271,40 @@ async function createBrowserWindow(options = {}) {
   // paused and resumed around a minimize that we caused.
   autoMinimize.attachWindow(entry);
 
-  tabs.on('page-context-menu', (tab) => {
+  tabs.on('page-context-menu', (tab, params) => {
     if (!tab || win.isDestroyed()) return;
-    const template = [
-      {
-        label: i18n.t('images.saveAll'),
-        click: () => {
-          imageSaver.save(entry, tab.webContents, {}).catch(() => {});
-        },
-      },
-      { type: 'separator' },
-      { label: i18n.t('settings.open'), click: () => require('./settings-window').open(entry) },
-    ];
-    Menu.buildFromTemplate(template).popup({ window: win });
+    try {
+      contextMenu.showForPage(entry, tab, params);
+    } catch (err) {
+      console.error('[context-menu] could not open the page menu', err && err.message);
+    }
+  });
+
+  tabs.on('found-in-page', (tab, result) => {
+    if (!tab || tab.id !== tabs.activeId) return;
+    send(entry, 'find:result', {
+      matches: Number(result.matches) || 0,
+      active: Number(result.activeMatchOrdinal) || 0,
+      final: result.finalUpdate !== false,
+    });
+  });
+
+  // Right-click inside the chrome itself: the address bar and any other field
+  // there get the same edit block a page field gets.
+  win.webContents.on('context-menu', (event, params) => {
+    if (win.isDestroyed()) return;
+    try {
+      contextMenu.showForChrome(entry, params || {});
+    } catch (err) {
+      console.error('[context-menu] could not open the chrome menu', err && err.message);
+    }
   });
 
   win.webContents.on('before-input-event', (event, input) => {
     const action = actionFor(input);
     if (!action) return;
+    // Escape closes the find bar in the renderer; it must not also stop a load.
+    if (action === 'stop' && entry.findOpen) return;
     event.preventDefault();
     handleShortcut(entry, action);
   });
@@ -393,6 +426,7 @@ module.exports = {
   sendToWindowOfWebContents,
   entryOfWindow,
   entryOfWebContents,
+  tabOfWebContents,
   firstWindow,
   windowCount,
 };

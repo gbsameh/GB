@@ -75,9 +75,24 @@
           <button id="workspaces-toggle" class="icon-btn" data-icon="grid" data-i18n-title="workspaces.title" aria-label="workspaces"></button>
           <button id="share-toggle" class="icon-btn" data-icon="share" data-i18n-title="share.label" aria-label="share"></button>
           <button id="assistant-toggle" class="icon-btn" data-icon="sparkle" data-i18n-title="assistant.label" aria-label="assistant"></button>
+          <button id="update-pill" class="update-pill" hidden></button>
           <button id="settings-toggle" data-icon="settings" class="icon-btn" data-i18n-title="settings.title" aria-label="settings">
           </button>
         </div>
+      </div>
+
+      <div id="findbar" class="findbar" hidden>
+        <input
+          id="find-input"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          data-i18n-placeholder="find.placeholder"
+        />
+        <span id="find-count" class="find-count"></span>
+        <button id="find-prev" class="icon-btn" data-icon="back" data-i18n-title="find.prev" aria-label="previous match"></button>
+        <button id="find-next" class="icon-btn" data-icon="forward" data-i18n-title="find.next" aria-label="next match"></button>
+        <button id="find-close" class="icon-btn" data-icon="close" data-i18n-title="find.close" aria-label="close find"></button>
       </div>
 
       <div id="banners">

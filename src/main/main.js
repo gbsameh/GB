@@ -80,6 +80,18 @@ if (!gotLock) {
     const locked = lockWindow.start();
     const entry = locked ? null : await browserWindows.createBrowserWindow({ incognito: false });
 
+    // After an update restart, the pages that were open come back. Only the
+    // updater's own restart writes that list, so a normal launch is unaffected.
+    if (entry) {
+      try {
+        const restore = updater.takeRestoredTabs();
+        for (const url of restore) entry.tabs.create({ url, activate: false });
+        if (restore.length) entry.tabs.activate(entry.tabs.order[0]);
+      } catch (err) {
+        console.error('[updater] could not reopen the tabs from the last update', err && err.message);
+      }
+    }
+
     if (debug.enabled() && entry) {
       const shotBase = process.env.GB_SHOT;
       const targetUrl = process.env.GB_URL;

@@ -324,7 +324,15 @@
   },
   "update": {
     "ready": "GB {version} is ready to install. Restart to finish the update.",
-    "restart": "Restart GB"
+    "restart": "Restart GB",
+    "downloading": "Downloading update {version} — {percent}%",
+    "readyDiff": "GB {version} is ready to install. Only {size} of {full} was downloaded. Restart to finish the update.",
+    "readyFull": "GB {version} is ready to install. The full installer was downloaded ({size}). Restart to finish the update.",
+    "readyFallback": "GB {version} is ready to install. The full installer was downloaded ({size}) because a partial update was not possible this time. Restart to finish the update.",
+    "readyDiffTitle": "Update {version} ready — {size} of {full}",
+    "readyFullTitle": "Update {version} ready — {size}",
+    "failedShort": "Update failed",
+    "failedHint": "{detail} — click to download the installer by hand"
   },
   "tools": {
     "checking": "Preparing the download tools…",
@@ -666,5 +674,65 @@
     "minutes": "Idle time",
     "minutesHint": "Minutes with no keyboard or mouse input before GB minimizes itself. 1 to 120.",
     "note": "When GB minimizes itself this way, anything playing in the window's tabs is paused, and it starts again from the same spot when you bring the window back. Most sites pause properly; a site with a custom player of its own may keep playing. Minimizing the window yourself does not pause anything."
+  },
+  "contextMenu": {
+    "edit": {
+      "undo": "Undo",
+      "redo": "Redo",
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "pastePlain": "Paste as plain text",
+      "delete": "Delete",
+      "selectAll": "Select all"
+    },
+    "selection": {
+      "copy": "Copy",
+      "search": "Search the selection in a new tab",
+      "translate": "Translate the selection",
+      "readAloud": "Read aloud",
+      "stopReading": "Stop reading"
+    },
+    "translateTitle": "Translate to {lang}",
+    "translateCopy": "Copy",
+    "translateClose": "Close",
+    "translateLoading": "Translating…",
+    "link": {
+      "openTab": "Open link in new tab",
+      "openWindow": "Open link in new window",
+      "openPrivate": "Open link in a private window",
+      "copy": "Copy link address",
+      "save": "Save link as…"
+    },
+    "image": {
+      "openTab": "Open image in new tab",
+      "save": "Save image as…",
+      "copy": "Copy image",
+      "copyAddress": "Copy image address"
+    },
+    "page": {
+      "back": "Back",
+      "forward": "Forward",
+      "reload": "Reload",
+      "translate": "Translate this page",
+      "readLater": "Save to read later",
+      "viewSource": "View page source",
+      "print": "Print…",
+      "savePdf": "Save as PDF…",
+      "settings": "Settings"
+    },
+    "tab": {
+      "close": "Close tab",
+      "duplicate": "Duplicate tab",
+      "copyUrl": "Copy page address"
+    }
+  },
+  "find": {
+    "placeholder": "Find in page",
+    "prev": "Previous match",
+    "next": "Next match",
+    "close": "Close find",
+    "none": "No matches",
+    "count": "{current} of {total}"
   }
 }

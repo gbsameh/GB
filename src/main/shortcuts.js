@@ -2,6 +2,11 @@
 
 // Keyboard shortcuts, handled in the main process so they work the same
 // whether focus is inside the chrome UI or inside a page.
+//
+// Only keys the browser itself must own are listed here. Copy, paste, cut,
+// select all and undo are deliberately absent: they are left to the focused
+// field or page, which is what makes them work in the address bar and in a
+// page alike. Swallowing them here would break the field's own editing.
 
 function actionFor(input) {
   if (!input || input.type !== 'keyDown') return null;
@@ -10,9 +15,11 @@ function actionFor(input) {
   const shift = !!input.shift;
 
   if (ctrl && !shift && key === 't') return 'new-tab';
+  if (ctrl && shift && key === 't') return 'reopen-tab';
   if (ctrl && !shift && key === 'w') return 'close-tab';
   if (ctrl && shift && key === 'n') return 'new-private';
   if (ctrl && !shift && key === 'l') return 'focus-address';
+  if (ctrl && !shift && key === 'f') return 'find';
   if (ctrl && !shift && key === 'r') return 'reload';
   if (ctrl && shift && key === 'r') return 'reload-hard';
   if (key === 'f5') return 'reload';
@@ -28,6 +35,7 @@ function actionFor(input) {
   if (ctrl && !shift && key === 'o') return 'open-file';
   if (ctrl && !shift && key === 'p') return 'print';
   if (ctrl && shift && key === 'p') return 'save-pdf';
+  if (ctrl && shift && key === 'i') return 'devtools';
   if (key === 'f12') return 'devtools';
   return null;
 }

@@ -327,6 +327,115 @@ button {
   gap: 2px;
 }
 
+/* ---------- find bar ---------- */
+
+.findbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.findbar[hidden] {
+  display: none;
+}
+
+#find-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: 0;
+  user-select: text;
+}
+
+#find-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+#find-input::placeholder {
+  color: var(--text-muted);
+}
+
+.find-count {
+  min-width: 64px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.find-count.empty {
+  color: var(--danger);
+}
+
+/* ---------- update pill ----------
+   Quiet by design: a small pill in the toolbar that appears only while an
+   update is downloading or waiting for a restart. */
+
+.update-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  white-space: nowrap;
+}
+
+.update-pill[hidden] {
+  display: none;
+}
+
+.update-pill:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.update-pill.ready {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.update-pill.failed {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.update-pill .update-bar {
+  display: inline-block;
+  width: 34px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.update-pill .update-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
 /* ---------- banners ---------- */
 
 #banners {

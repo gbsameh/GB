@@ -82,6 +82,8 @@ function applyLanguage(payload) {
   renderQualityOptions();
   renderJobs();
   updateBanners();
+  renderFindCount();
+  renderUpdatePill();
 }
 
 /* ---------- tabs ---------- */
@@ -321,19 +323,159 @@ function applyToolsState(info) {
   }
 }
 
+function formatSize(bytes) {
+  const value = Number(bytes);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  if (value >= 1024 * 1024 * 1024) return (value / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+  if (value >= 1024 * 1024) return (value / (1024 * 1024)).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(value / 1024)) + ' KB';
+}
+
+// The update indicator: a small pill in the toolbar. It shows a percentage
+// while the update downloads, turns into the restart button when it is ready,
+// and never restarts anything by itself.
+function renderUpdatePill() {
+  const pill = el('update-pill');
+  if (!pill) return;
+  const update = state.update || {};
+  const status = update.status;
+  pill.className = 'update-pill';
+  pill.innerHTML = '';
+  pill.onclick = null;
+
+  if (status === 'downloading') {
+    const percent = Math.max(0, Math.min(100, Math.round(Number(update.percent) || 0)));
+    const bar = document.createElement('span');
+    bar.className = 'update-bar';
+    const fill = document.createElement('span');
+    fill.style.width = percent + '%';
+    bar.appendChild(fill);
+    const label = document.createElement('span');
+    label.textContent = percent + '%';
+    pill.appendChild(bar);
+    pill.appendChild(label);
+    pill.title = t('update.downloading', { version: update.version || '', percent });
+    pill.hidden = false;
+    return;
+  }
+
+  if (status === 'ready') {
+    pill.classList.add('ready');
+    pill.textContent = t('update.restart');
+    const size = formatSize(update.downloadBytes);
+    const full = formatSize(update.fullBytes);
+    pill.title = update.mode === 'differential' && size
+      ? t('update.readyDiffTitle', { version: update.version || '', size, full })
+      : t('update.readyFullTitle', { version: update.version || '', size: size || full });
+    pill.onclick = () => {
+      if (window.gb.updates) window.gb.updates.restart();
+    };
+    pill.hidden = false;
+    return;
+  }
+
+  if (status === 'error') {
+    pill.classList.add('failed');
+    pill.textContent = t('update.failedShort');
+    pill.title = t('update.failedHint', { detail: update.error || '' });
+    pill.onclick = () => {
+      if (window.gb.updates) window.gb.updates.openPage();
+    };
+    pill.hidden = false;
+    return;
+  }
+
+  pill.hidden = true;
+}
+
 function applyUpdateState(update) {
   if (!update) return;
   state.update = update;
+  renderUpdatePill();
   if (!update.ready) return;
   const version = update.version || '';
   if (state.updateNotice === version) return; // one notice per version
   state.updateNotice = version;
-  showNotice(t('update.ready', { version }), {
+  const size = formatSize(update.downloadBytes);
+  const full = formatSize(update.fullBytes);
+  let text;
+  if (update.mode === 'differential' && size) text = t('update.readyDiff', { version, size, full });
+  else if (size && update.fallbackReason) text = t('update.readyFallback', { version, size });
+  else if (size) text = t('update.readyFull', { version, size });
+  else text = t('update.ready', { version });
+  showNotice(text, {
     actionLabel: t('update.restart'),
     action: () => {
       if (window.gb.updates) window.gb.updates.restart();
     },
   });
+}
+
+/* ---------- find in page ---------- */
+
+const findState = { open: false, matches: 0, active: 0 };
+
+function renderFindCount() {
+  const node = el('find-count');
+  const input = el('find-input');
+  if (!node || !input) return;
+  const query = input.value.trim();
+  if (!query) {
+    node.textContent = '';
+    node.classList.remove('empty');
+    return;
+  }
+  if (!findState.matches) {
+    node.textContent = t('find.none');
+    node.classList.add('empty');
+    return;
+  }
+  node.classList.remove('empty');
+  node.textContent = t('find.count', {
+    current: findState.active || 1,
+    total: findState.matches,
+  });
+}
+
+function openFind() {
+  const bar = el('findbar');
+  const input = el('find-input');
+  if (!bar || !input) return;
+  bar.hidden = false;
+  findState.open = true;
+  input.focus();
+  input.select();
+  renderFindCount();
+}
+
+function closeFind() {
+  const bar = el('findbar');
+  const input = el('find-input');
+  if (!bar) return;
+  bar.hidden = true;
+  findState.open = false;
+  findState.matches = 0;
+  findState.active = 0;
+  if (input) input.value = '';
+  renderFindCount();
+  if (window.gb.find) window.gb.find.stop().catch(() => {});
+}
+
+let findTimer = null;
+
+function runFind(findNext, forward) {
+  const input = el('find-input');
+  const query = input ? input.value.trim() : '';
+  if (!window.gb.find) return;
+  if (!query) {
+    findState.matches = 0;
+    findState.active = 0;
+    renderFindCount();
+    window.gb.find.stop().catch(() => {});
+    return;
+  }
+  const call = findNext ? window.gb.find.next : window.gb.find.start;
+  call(query, forward !== false).catch(() => {});
 }
 
 function hideNotice() {
@@ -648,6 +790,37 @@ function wire() {
   el('open-folder').addEventListener('click', () => window.gb.downloads.openFolder());
   const manager = el('open-manager');
   if (manager) manager.addEventListener('click', () => window.gb.downloads.manager());
+
+  const findInput = el('find-input');
+  if (findInput) {
+    findInput.addEventListener('input', () => {
+      if (findTimer) clearTimeout(findTimer);
+      findTimer = setTimeout(() => runFind(false, true), 140);
+    });
+    findInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        runFind(true, !event.shiftKey);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeFind();
+      }
+    });
+  }
+  const findPrev = el('find-prev');
+  if (findPrev) findPrev.addEventListener('click', () => runFind(true, false));
+  const findNextBtn = el('find-next');
+  if (findNextBtn) findNextBtn.addEventListener('click', () => runFind(true, true));
+  const findClose = el('find-close');
+  if (findClose) findClose.addEventListener('click', () => closeFind());
+  window.gb.on.findOpen(() => openFind());
+  window.gb.on.findResult((result) => {
+    if (!result) return;
+    findState.matches = Number(result.matches) || 0;
+    findState.active = Number(result.active) || 0;
+    renderFindCount();
+  });
 
   window.gb.on.tabsState((payload) => applyTabsState(payload));
   window.gb.on.updateState((update) => applyUpdateState(update));

@@ -105,6 +105,9 @@ const SCHEMA = {
   },
   floatingVideo: { type: 'object', fields: { alwaysOnTop: { type: 'boolean', default: true } } },
   tor: { type: 'object', fields: { enabled: { type: 'boolean', default: false } } },
+  // Pages kept aside for the restart an update needs. Written only by the
+  // updater right before it restarts, and cleared when the next launch reads it.
+  update: { type: 'object', fields: { restoreTabs: { type: 'stringList', default: [], maxItems: 40, maxLength: 4096 } } },
 };
 
 const ORIGIN_RE = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i;

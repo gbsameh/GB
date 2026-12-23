@@ -79,6 +79,9 @@ Without those binaries the browser still runs and shows a clear message telling 
 - Data saver: holds images and media back until you ask, shows a data-saver icon in the toolbar, and a banner with one action that loads the images on that page only.
 - Performance readout in settings: memory in use, live and sleeping tab counts, and bytes this session downloaded.
 - A full settings window with search: appearance, shields and per-site overrides, data and data saver, downloads, Tor, focus mode, language, performance, about.
+- Right-click menus that only show what applies: in a field (undo, redo, cut, copy, paste, paste as plain text, delete, select all), on selected text (copy, search the selection in a new tab, translate it, read it aloud where the machine has voices), on a link (open in a new tab, a new window or a private window, copy the address, save it), on an image (open, save, copy, copy its address), on a page (back, forward, reload, translate, save to read later, view source, print, save as PDF, settings) and on a tab (close, duplicate, copy the address). Empty entries are left out instead of shown greyed out, and the whole menu is in Arabic or English with the interface.
+- Find in page with Ctrl+F: a bar under the toolbar with the match count, next and previous, Enter and Shift+Enter, Escape to close, and the page's own highlights.
+- Updates are incremental: GB patches the installed installer against the release's published blockmap, so a version change normally costs a few megabytes instead of the whole 120 MB installer. The toolbar shows a small percentage while it downloads, a restart button when it is ready, and says so plainly when a full download was needed instead. It never restarts on its own, and the tabs you had open come back after the restart it asks for.
 
 ## Known limits
 - No Chrome extension support in this version.

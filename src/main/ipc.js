@@ -1173,6 +1173,44 @@ function registerAdblock() {
 
   handle('update:restart', () => updater.restart());
 
+  // The manual installer stays available for a fresh machine, or for when an
+  // in-place update cannot be downloaded at all.
+  handle('update:open-page', () => {
+    shell.openExternal(updater.releasesUrl()).catch(() => {});
+    return { ok: true, url: updater.releasesUrl() };
+  });
+
+  // --- find in page -------------------------------------------------------
+  handle('find:start', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    entry.findOpen = true;
+    return entry.tabs.find(payload.text, { forward: payload.forward !== false, findNext: false });
+  });
+
+  handle('find:next', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    return entry.tabs.find(payload.text, { forward: payload.forward !== false, findNext: true });
+  });
+
+  handle('find:stop', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    entry.findOpen = false;
+    return entry.tabs.stopFind();
+  });
+
+  // --- reading aloud and translating a selection --------------------------
+  // Both come from a page's own preload, so the tab is found from the sender.
+  handle('speech:state', (event, payload) => {
+    const tab = browserWindows.tabOfWebContents(event.sender);
+    if (!tab) return { ok: false };
+    if (typeof payload.voices === 'number') tab.speechVoices = payload.voices;
+    if (typeof payload.speaking === 'boolean') tab.speaking = payload.speaking;
+    return { ok: true };
+  });
+
   handle('saver:toggle', (event, payload) => {
     settings.set('dataSaver', !!payload.enabled);
     const entry = entryOf(event);

@@ -118,6 +118,13 @@ contextBridge.exposeInMainWorld('gb', {
   updates: {
     state: () => invoke('update:state'),
     restart: () => invoke('update:restart'),
+    openPage: () => invoke('update:open-page'),
+  },
+
+  find: {
+    start: (text, forward) => invoke('find:start', { text, forward }),
+    next: (text, forward) => invoke('find:next', { text, forward }),
+    stop: () => invoke('find:stop'),
   },
 
   saver: {
@@ -164,5 +171,7 @@ contextBridge.exposeInMainWorld('gb', {
     toolsState: subscribe('tools:state'),
     vaultOffer: subscribe('vault:offer'),
     translateNotice: subscribe('translate:notice'),
+    findOpen: subscribe('find:open'),
+    findResult: subscribe('find:result'),
   },
 });
