@@ -1,0 +1,17 @@
+:root {
+  --bg: #12161d; --surface: #171c24; --text: #e8edf4; --muted: #93a1b3;
+  --border: #263041; --accent: #34d399; --accent-contrast: #06231a;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text); font: 14px/1.7 "Segoe UI", "Noto Naskh Arabic", system-ui, sans-serif; }
+main { width: min(520px, 100%); padding: 26px 26px 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); text-align: center; }
+.mark { width: 44px; height: 44px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 12px; background: var(--accent); color: var(--accent-contrast); font-weight: 700; }
+h1 { margin: 0 0 8px; font-size: 17px; font-weight: 600; }
+.body { margin: 0 0 6px; color: var(--text); unicode-bidi: plaintext; }
+.until { margin: 0 0 12px; color: var(--accent); font-size: 13px; }
+.url { margin: 0 0 16px; color: var(--muted); font-size: 11.5px; direction: ltr; unicode-bidi: plaintext; word-break: break-all; }
+button { font: inherit; font-size: 13px; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--border); background: #1d232d; color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-contrast); border-color: transparent; font-weight: 600; }
+.status { margin: 12px 0 0; color: var(--accent); font-size: 12.5px; }
+.note { margin: 16px 0 0; color: var(--muted); font-size: 11.5px; unicode-bidi: plaintext; }
