@@ -55,8 +55,12 @@ function applyTheme(theme) {
   if (!theme || !theme.tokens) return;
   state.theme = theme;
   const root = document.documentElement;
-  for (const [name, value] of Object.entries(theme.tokens)) root.style.setProperty(name, value);
+  const tokens = theme.chromeTokens || theme.tokens;
+  for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
   root.dataset.mode = theme.dark ? 'dark' : 'light';
+  const transparency = theme.transparency || {};
+  root.dataset.glass = transparency.window ? 'on' : 'off';
+  root.style.setProperty('--window-glass', transparency.window ? '1' : '0');
 }
 
 function applyLanguage(payload) {
@@ -499,6 +503,17 @@ function reportHeight() {
 }
 
 function wire() {
+  if (window.gb && window.gb.onShareOpenFile) {
+    window.gb.onShareOpenFile(() => {
+      if (window.gb.share) window.gb.share.openFile();
+    });
+  }
+  if (window.gb && window.gb.onShareSavePdf) {
+    window.gb.onShareSavePdf(() => {
+      if (window.gb.share) window.gb.share.savePdf();
+    });
+  }
+
   el('new-tab').addEventListener('click', () => window.gb.tabs.create());
   el('back').addEventListener('click', () => window.gb.tabs.nav('back'));
   el('forward').addEventListener('click', () => window.gb.tabs.nav('forward'));
@@ -555,6 +570,13 @@ function wire() {
 
   for (const node of document.querySelectorAll('[data-win]')) {
     node.addEventListener('click', () => window.gb.window.control(node.dataset.win));
+  }
+
+  const shareBtn = el('share-toggle');
+  if (shareBtn) {
+    shareBtn.addEventListener('click', () => {
+      if (window.gb.share) window.gb.share.menu();
+    });
   }
 
   const assistantBtn = el('assistant-toggle');

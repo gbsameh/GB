@@ -22,7 +22,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+  font-family: var(--font-ui, "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif);
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
 }
@@ -322,4 +322,26 @@ html.reduce-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   transform: none !important;
+}
+
+/* Sliders: chrome transparency and page dimming. */
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.slider {
+  flex: 1 1 auto;
+  accent-color: var(--accent);
+  height: 22px;
+}
+
+.slider-value {
+  width: 44px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-size: 12px;
 }

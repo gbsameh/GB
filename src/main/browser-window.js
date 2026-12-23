@@ -105,6 +105,17 @@ function handleShortcut(entry, action) {
     case 'split-toggle':
       tabs.toggleSplit();
       break;
+    case 'open-file':
+      send(entry, 'share:open-file');
+      break;
+    case 'print': {
+      const tab = tabs.active();
+      if (tab && tab.webContents && !tab.webContents.isDestroyed()) tab.webContents.print({}, () => {});
+      break;
+    }
+    case 'save-pdf':
+      send(entry, 'share:save-pdf');
+      break;
     case 'lock-now':
       require('./lock-window').lockNow();
       break;
@@ -142,8 +153,9 @@ function handleShortcut(entry, action) {
 
 function paint(entry, themePayload) {
   const background = (themePayload && themePayload.tokens && themePayload.tokens['--bg']) || '#0F1218';
+  const glass = !!(themePayload && themePayload.transparency && themePayload.transparency.window);
   try {
-    entry.win.setBackgroundColor(background);
+    entry.win.setBackgroundColor(glass ? '#00000000' : background);
   } catch (err) {
     /* ignore */
   }
@@ -175,6 +187,10 @@ async function createBrowserWindow(options = {}) {
   prepareSession(ses, { tor: isTor });
 
   const themePayload = themes.payload();
+  const transparency = themePayload.transparency || {};
+  // A see-through window has to be created this way; it cannot be switched on
+  // afterwards, which is why the setting asks for a restart.
+  const glass = transparency.window === true;
 
   const win = new BrowserWindow({
     width: 1280,
@@ -183,7 +199,8 @@ async function createBrowserWindow(options = {}) {
     minHeight: 480,
     frame: false,
     show: false,
-    backgroundColor: themePayload.tokens['--bg'] || '#0F1218',
+    transparent: glass,
+    backgroundColor: glass ? '#00000000' : themePayload.tokens['--bg'] || '#0F1218',
     title: config.APP_NAME,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
@@ -197,6 +214,20 @@ async function createBrowserWindow(options = {}) {
   });
 
   win.setMenuBarVisibility(false);
+
+  // Windows 11 can blur what is behind the window; Windows 10 cannot, and the
+  // settings row says so rather than pretending.
+  if (glass) {
+    const t = require('./transparency');
+    const mat = t.material();
+    if (mat !== 'none') {
+      try {
+        win.setBackgroundMaterial(mat);
+      } catch (err) {
+        console.error('[transparency] background material unavailable', err && err.message);
+      }
+    }
+  }
 
   const sleepMinutes = Number(settings.get('tabs.sleepMinutes')) || 0;
   const sleepMs = process.env.GB_SLEEP_MS ? Number(process.env.GB_SLEEP_MS) : sleepMinutes * 60000;
@@ -346,6 +377,7 @@ function entryOfWebContentsByWebContentsId(id) {
 
 module.exports = {
   windows,
+  all: () => Array.from(windows.values()),
   createBrowserWindow,
   broadcast,
   broadcastToTabs,

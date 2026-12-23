@@ -22,6 +22,8 @@ const PAGE_HOSTS = {
   downloads: path.join(PAGES_DIR, 'downloads'),
   split: path.join(PAGES_DIR, 'split'),
   assistant: path.join(PAGES_DIR, 'assistant'),
+  share: path.join(PAGES_DIR, 'share'),
+  office: path.join(PAGES_DIR, 'office'),
 };
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');
 const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');

@@ -46,6 +46,30 @@ contextBridge.exposeInMainWorld('gb', {
     menu: () => invoke('shield:menu'),
   },
 
+  onShareOpenFile: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = () => callback();
+    ipcRenderer.on('share:open-file', listener);
+    return () => ipcRenderer.removeListener('share:open-file', listener);
+  },
+
+  onShareSavePdf: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = () => callback();
+    ipcRenderer.on('share:save-pdf', listener);
+    return () => ipcRenderer.removeListener('share:save-pdf', listener);
+  },
+
+  share: {
+    menu: () => invoke('share:menu'),
+    link: () => invoke('share:link'),
+    openExternal: () => invoke('share:open-external'),
+    copy: () => invoke('share:copy'),
+    print: () => invoke('page:print'),
+    savePdf: () => invoke('page:save-pdf'),
+    openFile: () => invoke('share:open-file'),
+  },
+
   assistant: {
     toggle: () => invoke('assistant:toggle'),
     status: () => invoke('assistant:status'),

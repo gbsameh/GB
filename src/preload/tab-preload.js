@@ -23,6 +23,13 @@ if (location.protocol === 'gb:') {
     'store:export',
     'store:import',
     'store:open',
+    'share:link',
+    'share:copy',
+    'share:open-external',
+    'page:print',
+    'page:save-pdf',
+    'office:load',
+    'office:open-external',
   ]);
   contextBridge.exposeInMainWorld('gbStore', {
     call: (channel, payload) =>

@@ -57,6 +57,8 @@ function applyTheme(theme) {
   const root = document.documentElement;
   for (const [name, value] of Object.entries(theme.tokens)) root.style.setProperty(name, value);
   root.dataset.mode = theme.dark ? 'dark' : 'light';
+  // Only themes that define a pattern get the extra layer at all.
+  document.body.classList.toggle('has-pattern', !!theme.tokens['--start-bg-image']);
 
   const body = document.body;
   if (theme.wallpaper) {

@@ -18,7 +18,7 @@ const SHIELD_FIELDS = {
 
 const SCHEMA = {
   language: { type: 'enum', values: ['ar', 'en'], default: 'ar' },
-  theme: { type: 'string', default: 'dark-mint', maxLength: 64 },
+  theme: { type: 'string', default: 'modern', maxLength: 64 },
   mode: { type: 'enum', values: ['light', 'dark', 'system'], default: 'dark' },
   wallpaper: { type: 'string', default: '01-volumetric-glass', maxLength: 64 },
   wallpaperPath: { type: 'string', default: '', maxLength: 4096 },
@@ -26,6 +26,14 @@ const SCHEMA = {
   dataSaver: { type: 'boolean', default: false },
   clearHistoryOnExit: { type: 'boolean', default: false },
   reduceMotion: { type: 'boolean', default: false },
+  transparency: {
+    type: 'object',
+    fields: {
+      chromeAlpha: { type: 'number', default: 100, min: 20, max: 100 },
+      window: { type: 'boolean', default: false },
+      pageDim: { type: 'number', default: 0, min: 0, max: 80 },
+    },
+  },
   assistant: {
     type: 'object',
     fields: {

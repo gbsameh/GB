@@ -38,7 +38,7 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+  font-family: var(--font-ui, "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif);
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
   user-select: none;

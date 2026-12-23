@@ -81,6 +81,10 @@ class TabManager extends EventEmitter {
       sandbox: true,
       webviewTag: false,
       spellcheck: true,
+      // Chromium's own PDF viewer (pdfium) is the PDF reader: scroll, zoom,
+      // text selection and search come with it, and nothing is fetched from
+      // anywhere to show a file.
+      plugins: true,
       backgroundThrottling: false,
       autoplayPolicy: 'no-user-gesture-required',
       safeDialogs: true,
@@ -145,6 +149,19 @@ class TabManager extends EventEmitter {
   load(tab, url) {
     if (!tab || !url) return;
     url = upgradeToHttps(url);
+    // A .docx or .xlsx on disk opens in GB's own viewer instead of being
+    // handed to Chromium, which would download it.
+    const office = require('./office');
+    if (/^file:/i.test(url) && office.isOfficeFile(url)) {
+      let filePath = url;
+      try {
+        filePath = decodeURIComponent(new URL(url).pathname);
+      } catch (err) {
+        filePath = url.replace(/^file:\/\//i, '');
+      }
+      if (/^\/[A-Za-z]:/.test(filePath)) filePath = filePath.slice(1);
+      url = 'gb://office/?file=' + encodeURIComponent(filePath);
+    }
     tab.error = null;
     tab.loading = true;
     tab.url = url;
@@ -508,6 +525,7 @@ class TabManager extends EventEmitter {
 
 require('./split-view')(TabManager);
 require('./assistant-panel')(TabManager);
+require('./transparency-tabs')(TabManager);
 
 module.exports = { TabManager };
 

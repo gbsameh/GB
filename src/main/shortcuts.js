@@ -25,6 +25,9 @@ function actionFor(input) {
   if (ctrl && (key === '=' || key === '+')) return 'zoom-in';
   if (ctrl && key === '-') return 'zoom-out';
   if (ctrl && key === '0') return 'zoom-reset';
+  if (ctrl && !shift && key === 'o') return 'open-file';
+  if (ctrl && !shift && key === 'p') return 'print';
+  if (ctrl && shift && key === 'p') return 'save-pdf';
   if (key === 'f12') return 'devtools';
   return null;
 }

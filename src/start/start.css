@@ -22,12 +22,25 @@ body {
   gap: 28px;
   padding: 48px 24px 24px;
   background:
-    radial-gradient(900px 520px at 50% -10%, rgba(91, 140, 255, 0.16), transparent 70%),
-    radial-gradient(700px 420px at 85% 110%, rgba(176, 124, 255, 0.1), transparent 70%),
+    radial-gradient(900px 520px at 50% -10%, var(--start-glow-1, rgba(91, 140, 255, 0.16)), transparent 70%),
+    radial-gradient(700px 420px at 85% 110%, var(--start-glow-2, rgba(176, 124, 255, 0.1)), transparent 70%),
     var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+  font-family: var(--font-ui, "Segoe UI", "Segoe UI Variable", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;
+}
+
+/* A theme's optional pattern gets its own layer. Themes without one leave
+   background-image at "none", so there is nothing extra to paint. */
+body.has-pattern::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--start-bg-image, none);
+  background-size: var(--start-bg-size, auto);
+  background-repeat: repeat;
 }
 
 body.private {
@@ -46,6 +59,7 @@ body.private {
 }
 
 .wordmark {
+  font-family: var(--font-heading, inherit);
   font-size: clamp(64px, 12vw, 112px);
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -159,7 +173,7 @@ body.private .wordmark {
   transform: translateY(-1px);
 }
 
-.footer { color: #5f6a7d; font-size: 12px; text-align: center; }
+.footer { color: var(--text-muted, #5f6a7d); font-size: 12px; text-align: center; }
 
 /* Wallpaper layer: the image sits behind a scrim so the wordmark and the search
    box stay readable on any picture, light or dark. */
@@ -169,13 +183,16 @@ body.has-wallpaper::before {
   content: '';
   position: fixed;
   inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.6));
+  /* The theme's own tone under the readability scrim, so a wallpaper does not
+     cancel out the theme the user chose. */
+  background-color: var(--start-tint, transparent);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.6));
   pointer-events: none;
   z-index: 0;
 }
 
 html[data-mode='light'] body.has-wallpaper::before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.78));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.78));
 }
 
 body.has-wallpaper .stage,

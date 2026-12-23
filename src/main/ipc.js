@@ -4,6 +4,7 @@
 
 const { app, ipcMain, BrowserWindow, Menu, dialog, shell, session, clipboard } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const config = require('./config');
 const settings = require('./settings');
@@ -27,6 +28,7 @@ const translate = require('./translate');
 const downloadQueue = require('./download-queue');
 const assistant = require('./assistant');
 const lock = require('./lock');
+const office = require('./office');
 
 // Reader defaults, overridable from settings.
 function readerSettings() {
@@ -61,6 +63,25 @@ async function readActiveSelection(entry) {
   } catch (err) {
     return '';
   }
+}
+
+function suggestedPdfName(tab) {
+  const title = String((tab && tab.title) || 'page').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
+  return (title || 'page') + '.pdf';
+}
+
+async function saveActiveAsPdf(entry) {
+  const tab = entry && entry.tabs.active();
+  if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false };
+  const result = await dialog.showSaveDialog(entry.win, {
+    title: i18n.t('share.savePdf'),
+    defaultPath: path.join(app.getPath('downloads'), suggestedPdfName(tab)),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false, error: 'canceled' };
+  const data = await tab.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+  fs.writeFileSync(result.filePath, data);
+  return { ok: true, path: result.filePath };
 }
 
 function lockStatus() {
@@ -710,6 +731,146 @@ function registerAdblock() {
 
   handle('lock:status', () => ({ ok: true, lock: lockStatus() }));
 
+  // --- Office viewer ------------------------------------------------------
+  handle('office:load', (event, payload) => {
+    const file = String((payload && payload.file) || '');
+    if (!file) return { ok: false, error: 'noFile' };
+    if (!office.isOfficeFile(file)) return { ok: false, error: 'unsupported' };
+    try {
+      const parsed = office.parseFile(file);
+      if (parsed.error) return { ok: false, error: parsed.error, name: parsed.name };
+      return { ok: true, document: parsed };
+    } catch (err) {
+      console.error('[office] could not read', file, err && err.message);
+      return { ok: false, error: 'failed' };
+    }
+  });
+
+  handle('share:open-file', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const picked = await dialog.showOpenDialog(entry.win, {
+      title: i18n.t('office.openFile'),
+      properties: ['openFile'],
+      filters: [
+        { name: 'Office', extensions: ['docx', 'xlsx'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    if (picked.canceled || !picked.filePaths || !picked.filePaths.length) return { ok: false, error: 'canceled' };
+    const file = picked.filePaths[0];
+    entry.tabs.create({ url: 'gb://office/?file=' + encodeURIComponent(file), activate: true });
+    return { ok: true, file };
+  });
+
+  handle('office:save', async (event, payload) => {
+    const entry = entryOf(event);
+    const file = String((payload && payload.file) || '');
+    const edits = (payload && payload.edits) || [];
+    if (!file) return { ok: false, error: 'noFile' };
+    if (!edits.length) return { ok: false, error: 'noChanges' };
+    const writer = require('./office-write');
+    const suggested = writer.suggestedCopyName(file);
+    const result = await dialog.showSaveDialog(entry && entry.win ? entry.win : undefined, {
+      title: i18n.t('office.saveCopy'),
+      defaultPath: path.join(path.dirname(file), suggested),
+      filters: [{ name: path.extname(file).replace('.', '').toUpperCase(), extensions: [path.extname(file).replace('.', '')] }],
+    });
+    if (result.canceled || !result.filePath) return { ok: false, error: 'canceled' };
+    try {
+      const saved = writer.saveCopy(file, result.filePath, edits);
+      return Object.assign({ ok: true }, saved);
+    } catch (err) {
+      console.error('[office] save failed', err && err.message);
+      return { ok: false, error: 'saveFailed' };
+    }
+  });
+
+  handle('office:open-external', (event, payload) => {
+    const file = String((payload && payload.file) || '');
+    if (!file) return { ok: false };
+    shell.openPath(file).catch(() => {});
+    return { ok: true, file };
+  });
+
+  // --- print, save as PDF, share ------------------------------------------
+  handle('page:print', async (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false, error: 'no-tab' };
+    return new Promise((resolve) => {
+      tab.webContents.print({}, (success, reason) => {
+        resolve({ ok: !!success, error: success ? null : reason || 'print-failed' });
+      });
+    });
+  });
+
+  handle('page:save-pdf', async (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false, error: 'no-tab' };
+    const suggested = suggestedPdfName(tab);
+    const result = await dialog.showSaveDialog(entry.win, {
+      title: i18n.t('share.savePdf'),
+      defaultPath: path.join(app.getPath('downloads'), suggested),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+    if (result.canceled || !result.filePath) return { ok: false, error: 'canceled' };
+    try {
+      const data = await tab.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+      fs.writeFileSync(result.filePath, data);
+      return { ok: true, path: result.filePath };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+
+  handle('share:link', (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    return { ok: !!tab, url: (tab && tab.url) || '', title: (tab && tab.title) || '' };
+  });
+
+  handle('share:open-external', (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    if (!tab || !/^https?:|^file:/i.test(tab.url || '')) return { ok: false, error: 'no-url' };
+    shell.openExternal(tab.url).catch(() => {});
+    return { ok: true, url: tab.url };
+  });
+
+  handle('share:copy', (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    if (!tab || !tab.url) return { ok: false };
+    clipboard.writeText(tab.url);
+    return { ok: true, url: tab.url };
+  });
+
+  handle('share:menu', (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    if (!entry || !tab) return { ok: false };
+    const template = [
+      { label: i18n.t('share.openExternal'), click: () => { if (/^https?:|^file:/i.test(tab.url || '')) shell.openExternal(tab.url).catch(() => {}); } },
+      { label: i18n.t('share.copy'), click: () => clipboard.writeText(tab.url || '') },
+      {
+        label: i18n.t('share.qrShow'),
+        click: () => {
+          const target = 'gb://share/?url=' + encodeURIComponent(tab.url || '') + '&title=' + encodeURIComponent(tab.title || '');
+          entry.tabs.create({ url: target, activate: true });
+        },
+      },
+      { type: 'separator' },
+      { label: i18n.t('share.print'), click: () => { if (tab.webContents && !tab.webContents.isDestroyed()) tab.webContents.print({}, () => {}); } },
+      { label: i18n.t('share.savePdf'), click: () => { saveActiveAsPdf(entry).catch(() => {}); } },
+    ];
+    Menu.buildFromTemplate(template).popup({ window: entry.win });
+    return { ok: true };
+  });
+
+  handle('transparency:status', () => ({ ok: true, transparency: require('./transparency').status() }));
+
   handle('lock:enable', (event, payload) => {
     const result = lock.setPassword(payload && payload.password, payload && payload.idleMinutes);
     if (!result.ok) return result;
@@ -1114,6 +1275,16 @@ function registerSettings() {
     else if (key === 'language') settings.setLanguage(value === 'en' ? 'en' : 'ar');
     else if (key) settings.set(key, value);
 
+    if (key.indexOf('transparency.') === 0) {
+      // Chrome transparency is a token change; the page dim is a CSS rule on
+      // every live tab; the window itself needs a restart, which the UI says.
+      const themePayload = browserWindows.broadcastTheme();
+      floating.broadcastTheme(themePayload);
+      settingsWindow.broadcastTheme(themePayload);
+      for (const entry of browserWindows.all()) {
+        if (entry.tabs && typeof entry.tabs.applyPageDim === 'function') entry.tabs.applyPageDim();
+      }
+    }
     if (key === 'theme' || key === 'mode' || key === 'wallpaperPath') {
       const themePayload = browserWindows.broadcastTheme();
       floating.broadcastTheme(themePayload);

@@ -86,6 +86,208 @@ if (!gotLock) {
             if (active) entry.tabs.load(active, targetUrl);
             await new Promise((resolve) => setTimeout(resolve, 7000));
           }
+          if (process.env.GB_EDIT_TEST) {
+            const writer = require('./office-write');
+            const officeParser = require('./office');
+            const tab = entry.tabs.active();
+            entry.tabs.load(tab, 'gb://office/?file=' + encodeURIComponent('/workspace/sameh-browser/test/sample.docx'));
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            await tab.webContents.executeJavaScript("(function(){ document.getElementById('edit').click(); return true; })()", true);
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const editState = await tab.webContents.executeJavaScript(
+              "(function(){ var b = document.getElementById('banner').textContent; var nodes = document.querySelectorAll('[data-paragraph]'); if (nodes.length) { nodes[2].textContent = 'Edited inside GB.'; } return { banner: b.slice(0, 50), editable: nodes.length, saveVisible: !document.getElementById('save').hidden }; })()",
+              true
+            );
+            console.log('[edit] docx state', JSON.stringify(editState));
+            const docxEdits = await tab.webContents.executeJavaScript(
+              "(function(){ var out = []; document.querySelectorAll('[data-paragraph]').forEach(function(n){ if (n.textContent !== n.dataset.original) out.push({ index: Number(n.dataset.paragraph), text: n.textContent }); }); return out; })()",
+              true
+            );
+            console.log('[edit] docx edits', JSON.stringify(docxEdits));
+            await debug.capture(tab.webContents, shotBase + '-edit-docx.png');
+            const savedDocx = writer.saveCopy('/workspace/sameh-browser/test/sample.docx', '/tmp/edit-test.docx', docxEdits);
+            const reread = officeParser.parseFile('/tmp/edit-test.docx');
+            console.log('[edit] docx saved', JSON.stringify(savedDocx), 'text now', JSON.stringify(reread.blocks.filter((b) => b.type === 'paragraph' || b.type === 'heading').map((b) => b.text)));
+
+            const sheet = entry.tabs.create({ url: 'gb://office/?file=' + encodeURIComponent('/workspace/sameh-browser/test/sample.xlsx'), activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            await sheet.webContents.executeJavaScript("(function(){ document.getElementById('edit').click(); return true; })()", true);
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const cellCount = await sheet.webContents.executeJavaScript(
+              "(function(){ var cells = document.querySelectorAll('td[data-ref]'); for (var i=0;i<cells.length;i++){ if (cells[i].dataset.ref === 'B2') cells[i].textContent = '4321'; } return [].slice.call(document.querySelectorAll('[contenteditable]')).length; })()",
+              true
+            );
+            const xlsxEdits = await sheet.webContents.executeJavaScript(
+              "(function(){ var out = []; document.querySelectorAll('td[data-ref]').forEach(function(c){ if (c.textContent !== c.dataset.original) out.push({ sheet: 0, ref: c.dataset.ref, value: c.textContent }); }); return out; })()",
+              true
+            );
+            console.log('[edit] xlsx cells editable', cellCount, 'edits', JSON.stringify(xlsxEdits));
+            await debug.capture(sheet.webContents, shotBase + '-edit-xlsx.png');
+            const savedXlsx = writer.saveCopy('/workspace/sameh-browser/test/sample.xlsx', '/tmp/edit-test.xlsx', xlsxEdits);
+            const rereadXlsx = officeParser.parseFile('/tmp/edit-test.xlsx');
+            console.log('[edit] xlsx saved', JSON.stringify(savedXlsx), 'rows now', JSON.stringify(rereadXlsx.sheets[0].rows));
+          }
+          if (process.env.GB_OFFICE_TEST) {
+            const tab = entry.tabs.active();
+            if (tab) entry.tabs.load(tab, 'file:///workspace/sameh-browser/test/sample.docx');
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            console.log('[office] docx tab url', entry.tabs.active().url);
+            const docx = await entry.tabs.active().webContents.executeJavaScript(
+              "(function(){ return { name: document.getElementById('name').textContent, kind: document.getElementById('kind').textContent, banner: document.getElementById('banner').textContent.slice(0, 60), headings: [].slice.call(document.querySelectorAll('.doc-heading')).map(function(n){ return n.textContent; }), lists: document.querySelectorAll('.doc-list').length, rows: document.querySelectorAll('.doc-table tr').length }; })()",
+              true
+            );
+            console.log('[office] docx', JSON.stringify(docx));
+            await debug.capture(entry.tabs.active().webContents, shotBase + '-office-docx.png');
+            const sheet = entry.tabs.create({ url: 'gb://office/?file=' + encodeURIComponent('/workspace/sameh-browser/test/sample.xlsx'), activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const xlsx = await sheet.webContents.executeJavaScript(
+              "(function(){ return { name: document.getElementById('name').textContent, kind: document.getElementById('kind').textContent, tabs: [].slice.call(document.querySelectorAll('.sheet-tab')).map(function(n){ return n.textContent; }), cells: [].slice.call(document.querySelectorAll('.doc-table tr')).slice(0,3).map(function(r){ return [].slice.call(r.children).map(function(c){ return c.textContent; }).join(' | '); }) }; })()",
+              true
+            );
+            console.log('[office] xlsx', JSON.stringify(xlsx));
+            await debug.capture(sheet.webContents, shotBase + '-office-xlsx.png');
+            const second = await sheet.webContents.executeJavaScript("(function(){ var t = document.querySelectorAll('.sheet-tab')[1]; if (t) t.click(); return true; })()", true);
+            await new Promise((resolve) => setTimeout(resolve, 800));
+            const after = await sheet.webContents.executeJavaScript("(function(){ return [].slice.call(document.querySelectorAll('.doc-table td')).map(function(c){ return c.textContent; }).slice(0,3); })()", true);
+            console.log('[office] second sheet', second, JSON.stringify(after));
+            await debug.capture(sheet.webContents, shotBase + '-office-xlsx-sheet2.png');
+          }
+          if (process.env.GB_SHARE_TEST) {
+            const first = entry.tabs.active();
+            if (first) entry.tabs.load(first, 'https://example.com');
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            const share = entry.tabs.create({ url: 'gb://share/?url=' + encodeURIComponent('https://example.com') + '&title=' + encodeURIComponent('Example Domain'), activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const info = await share.webContents.executeJavaScript(
+              "(function(){ var c = document.getElementById('qr'); var ctx = c.getContext('2d'); var data = ctx.getImageData(0,0,c.width,c.height).data; var dark = 0; for (var i=0;i<data.length;i+=4){ if (data[i] < 128) dark++; } return { title: document.getElementById('title').textContent, url: document.getElementById('url').textContent, note: document.getElementById('qrNote').textContent, darkPixels: dark, hasQr: !!window.GBQR }; })()",
+              true
+            );
+            console.log('[share] panel', JSON.stringify(info));
+            await debug.capture(share.webContents, shotBase + '-share.png');
+          }
+          if (process.env.GB_PDF_TEST) {
+            const tab = entry.tabs.active();
+            const pdfUrl = 'file:///workspace/sameh-browser/test/sample.pdf';
+            if (tab) entry.tabs.load(tab, pdfUrl);
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+            const info = await tab.webContents.executeJavaScript(
+              "(function(){ return { url: location.href, contentType: document.contentType, hasEmbed: !!document.querySelector('embed'), bodyChildren: document.body ? document.body.children.length : 0 }; })()",
+              true
+            ).catch((err) => ({ error: String(err && err.message) }));
+            console.log('[pdf] tab', JSON.stringify(info));
+            console.log('[pdf] plugins enabled', JSON.stringify(tab.webContents.getLastWebPreferences ? (tab.webContents.getLastWebPreferences() || {}).plugins : 'n/a'));
+            await debug.capture(tab.webContents, shotBase + '-pdf-view.png');
+            const printed = await tab.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+            require('fs').writeFileSync('/tmp/pdf-saved.pdf', printed);
+            console.log('[pdf] printToPDF bytes', printed.length);
+            console.log('[pdf] active url for share', tab.url);
+            await debug.capture(entry.win.webContents, shotBase + '-pdf-chrome.png');
+          }
+          if (process.env.GB_GLASS_TEST) {
+            const transparency = require('./transparency');
+            const settings = require('./settings');
+            const perfProbe = require('./perf-probe');
+            console.log('[glass] status', JSON.stringify(transparency.status()));
+
+            settings.set('transparency.chromeAlpha', 55);
+            let payload = browserWindows.broadcastTheme();
+            floating.broadcastTheme(payload);
+            require('./settings-window').broadcastTheme(payload);
+            await new Promise((resolve) => setTimeout(resolve, 1800));
+            const chrome = await entry.win.webContents.executeJavaScript(
+              "(function(){ var cs = getComputedStyle(document.documentElement); return { bg: cs.getPropertyValue('--bg').trim(), surface: cs.getPropertyValue('--surface').trim(), glass: document.documentElement.dataset.glass }; })()",
+              true
+            );
+            console.log('[glass] chrome tokens at 55%', JSON.stringify(chrome));
+            await debug.capture(entry.win.webContents, shotBase + '-glass-chrome.png');
+
+            settings.set('transparency.pageDim', 30);
+            const dim = entry.tabs.applyPageDim();
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            console.log('[glass] page dim applied', JSON.stringify(dim));
+            await debug.capture(entry.tabs.active().webContents, shotBase + '-glass-page.png');
+
+            // Numbers: solid versus translucent chrome plus a dimmed page.
+            settings.set('transparency.chromeAlpha', 100);
+            settings.set('transparency.pageDim', 0);
+            payload = browserWindows.broadcastTheme();
+            entry.tabs.applyPageDim();
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const solid = await perfProbe.run(entry, { url: process.env.GB_PERF_URL || 'gb://start/', iterations: 8, switches: 8 });
+            console.log('[glass] solid', JSON.stringify({ load: solid.loadMedian, dcl: solid.dclMedian, switch: solid.switchMedian }));
+
+            settings.set('transparency.chromeAlpha', 55);
+            settings.set('transparency.pageDim', 30);
+            payload = browserWindows.broadcastTheme();
+            floating.broadcastTheme(payload);
+            require('./settings-window').broadcastTheme(payload);
+            entry.tabs.applyPageDim();
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const glassy = await perfProbe.run(entry, { url: process.env.GB_PERF_URL || 'gb://start/', iterations: 8, switches: 8 });
+            console.log('[glass] translucent', JSON.stringify({ load: glassy.loadMedian, dcl: glassy.dclMedian, switch: glassy.switchMedian }));
+
+            const win = require('./settings-window').open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            if (win && !win.isDestroyed()) {
+              const info = await win.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-transparency'); if (!s) return { present: false }; s.scrollIntoView({ block: 'start' }); return { present: true, title: s.querySelector('h2').textContent, rows: [].slice.call(s.querySelectorAll('.row-label > div:first-child')).map(function(n){ return n.textContent; }), hints: [].slice.call(s.querySelectorAll('.row-hint')).map(function(n){ return n.textContent.slice(0, 70); }) }; })()",
+                true
+              );
+              console.log('[glass] settings', JSON.stringify(info));
+              await new Promise((resolve) => setTimeout(resolve, 800));
+              await debug.capture(win.webContents, shotBase + '-glass-settings.png');
+            }
+            settings.set('transparency.chromeAlpha', 100);
+            settings.set('transparency.pageDim', 0);
+          }
+          if (process.env.GB_THEME_TEST) {
+            const themes = require('./themes');
+            const tab = entry.tabs.active();
+            if (tab) entry.tabs.load(tab, 'gb://start/');
+            for (const theme of themes.list()) {
+              themes.setActive(theme.id);
+              const payload = browserWindows.broadcastTheme();
+              floating.broadcastTheme(payload);
+              require('./settings-window').broadcastTheme(payload);
+              await new Promise((resolve) => setTimeout(resolve, 2200));
+              const info = await entry.tabs.active().webContents.executeJavaScript(
+                "(function(){ var cs = getComputedStyle(document.body); return { font: cs.fontFamily.slice(0, 40), bg: cs.backgroundColor, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), pattern: document.body.classList.contains('has-pattern'), dir: document.documentElement.dir }; })()",
+                true
+              );
+              console.log('[theme]', theme.id, JSON.stringify(info));
+              await debug.capture(entry.tabs.active().webContents, shotBase + '-theme-' + theme.id + '.png');
+            }
+            themes.setActive('modern');
+            const back = browserWindows.broadcastTheme();
+            floating.broadcastTheme(back);
+            require('./settings-window').broadcastTheme(back);
+            const win = require('./settings-window').open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            if (win && !win.isDestroyed()) {
+              const swatches = await win.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-appearance'); if (s) s.scrollIntoView({ block: 'start' }); return [].slice.call(document.querySelectorAll('.swatch')).map(function(b){ return b.textContent.trim(); }); })()",
+                true
+              );
+              console.log('[theme] swatches', JSON.stringify(swatches));
+              await new Promise((resolve) => setTimeout(resolve, 700));
+              await debug.capture(win.webContents, shotBase + '-themes-settings.png');
+            }
+          }
+          if (process.env.GB_PERF_TEST) {
+            const perfProbe = require('./perf-probe');
+            const themes = require('./themes');
+            const ids = process.env.GB_PERF_THEMES ? process.env.GB_PERF_THEMES.split(',') : themes.list().map((t) => t.id);
+            const iterations = Number(process.env.GB_PERF_ITERATIONS || 4);
+            for (const id of ids) {
+              themes.setActive(id);
+              const payload = browserWindows.broadcastTheme();
+              floating.broadcastTheme(payload);
+              require('./settings-window').broadcastTheme(payload);
+              await new Promise((resolve) => setTimeout(resolve, 800));
+              const result = await perfProbe.run(entry, { url: process.env.GB_PERF_URL || 'gb://start/', iterations, switches: Number(process.env.GB_PERF_SWITCHES || 8) });
+              console.log('[perf] theme=' + id, JSON.stringify(result));
+            }
+          }
           if (process.env.GB_LOCK_TEST) {
             const lock = require('./lock');
             const lockWindow = require('./lock-window');

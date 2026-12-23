@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('gbSettings', {
   voiceNoteConvert: (input) => invoke('voicenote:convert', { input }),
   voiceNoteCancel: (jobId) => invoke('voicenote:cancel', { jobId }),
   voiceNoteStatus: () => invoke('voicenote:status'),
+  transparencyStatus: () => invoke('transparency:status'),
   lockStatus: () => invoke('lock:status'),
   lockEnable: (password, idleMinutes) => invoke('lock:enable', { password, idleMinutes }),
   lockDisable: (password) => invoke('lock:disable', { password }),

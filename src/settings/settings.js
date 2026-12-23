@@ -31,6 +31,7 @@ const S = {
   assistant: {},
   lock: {},
   lockFile: '',
+  transparency: {},
 };
 
 function t(key, vars) {
@@ -469,6 +470,81 @@ function buildTranslate() {
   node.appendChild(row('translate.target', '', target, 'translation language target'));
 
   return node;
+}
+
+function buildTransparency() {
+  const node = section('transparency', 'transparency.sectionTitle', 'transparency.sectionHint');
+  const current = S.settings.transparency || {};
+  const status = S.transparency || {};
+
+  const alpha = Number.isFinite(Number(current.chromeAlpha)) ? Number(current.chromeAlpha) : 100;
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '20';
+  slider.max = '100';
+  slider.step = '5';
+  slider.className = 'slider';
+  slider.value = String(alpha);
+  const value = document.createElement('span');
+  value.className = 'slider-value';
+  value.textContent = alpha + '%';
+  const wrap = document.createElement('div');
+  wrap.className = 'slider-row';
+  wrap.append(slider, value);
+  slider.addEventListener('input', () => {
+    value.textContent = slider.value + '%';
+  });
+  slider.addEventListener('change', () => save('transparency.chromeAlpha', Number(slider.value)));
+  node.appendChild(row('transparency.chrome', t('transparency.chromeHint'), wrap, 'transparency chrome toolbar opacity slider'));
+
+  const dim = Number.isFinite(Number(current.pageDim)) ? Number(current.pageDim) : 0;
+  const dimSlider = document.createElement('input');
+  dimSlider.type = 'range';
+  dimSlider.min = '0';
+  dimSlider.max = '80';
+  dimSlider.step = '5';
+  dimSlider.className = 'slider';
+  dimSlider.value = String(dim);
+  const dimValue = document.createElement('span');
+  dimValue.className = 'slider-value';
+  dimValue.textContent = dim + '%';
+  const dimWrap = document.createElement('div');
+  dimWrap.className = 'slider-row';
+  dimWrap.append(dimSlider, dimValue);
+  dimSlider.addEventListener('input', () => {
+    dimValue.textContent = dimSlider.value + '%';
+  });
+  dimSlider.addEventListener('change', () => save('transparency.pageDim', Number(dimSlider.value)));
+  node.appendChild(row('transparency.page', t('transparency.pageHint'), dimWrap, 'transparency page dim readability'));
+
+  const glass = toggleButton(
+    current.window === true ? t('settings.on') : t('settings.off'),
+    current.window === true,
+    () => save('transparency.window', current.window !== true)
+  );
+  node.appendChild(row('transparency.window', transparencyEffect(status), glass, 'transparency window see through glass restart'));
+
+  const note = document.createElement('p');
+  note.className = 'section-hint';
+  note.textContent = t('transparency.restart');
+  node.appendChild(note);
+  return node;
+}
+
+function transparencyEffect(status) {
+  const effect = status && status.description ? status.description.effect : 'off';
+  if (effect === 'acrylic') return t('transparency.effectAcrylic');
+  if (effect === 'see-through') return t('transparency.effectSeethrough');
+  return t('transparency.effectOff');
+}
+
+async function refreshTransparency() {
+  try {
+    const result = await window.gbSettings.transparencyStatus();
+    if (result && result.transparency) S.transparency = result.transparency;
+  } catch (err) {
+    S.transparency = {};
+  }
 }
 
 function buildLock() {
@@ -1036,6 +1112,7 @@ const SECTIONS = [
   ['reader', 'reader', 'reader.sectionTitle', () => buildReader()],
   ['assistant', 'sparkle', 'assistant.sectionTitle', () => buildAssistant()],
   ['lock', 'shieldOn', 'lock.sectionTitle', () => buildLock()],
+  ['transparency', 'sun', 'transparency.sectionTitle', () => buildTransparency()],
   ['passwords', 'shieldOn', 'settings.section.passwords', () => buildPasswords()],
   ['downloads', 'downloads', 'settings.section.downloads', () => buildDownloads()],
   ['tools', 'play', 'settings.section.tools', () => buildTools()],
@@ -1190,6 +1267,7 @@ async function boot() {
     S.assistant = {};
   }
   await refreshLock();
+  await refreshTransparency();
   if (data.lockFile) S.lockFile = data.lockFile;
   wire();
   render();
