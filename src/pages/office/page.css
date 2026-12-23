@@ -1,0 +1,156 @@
+:root {
+  --bg: #12161d;
+  --surface: #171c24;
+  --surface-2: #1d232d;
+  --text: #e8edf4;
+  --muted: #93a1b3;
+  --border: #263041;
+  --accent: #34d399;
+  --accent-contrast: #06231a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px clamp(16px, 6vw, 64px) 60px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.75 "Segoe UI", "Noto Naskh Arabic", system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.meta { flex: 1 1 auto; min-width: 0; }
+
+h1 {
+  margin: 0 0 2px;
+  font-size: 17px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+#kind {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+button {
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.banner {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.banner.error { color: #f87171; }
+
+.sheets {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 0;
+  flex-wrap: wrap;
+}
+
+.sheet-tab {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+
+.sheet-tab.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+main {
+  margin-top: 18px;
+  max-width: 74ch;
+}
+
+h2.doc-heading { font-size: 21px; margin: 24px 0 8px; }
+h3.doc-heading { font-size: 18px; margin: 20px 0 6px; }
+h4.doc-heading, h5.doc-heading { font-size: 16px; margin: 16px 0 6px; }
+
+/* Mixed Arabic and English documents: each block takes its direction from its
+   own first strong character, so a Latin sentence is not pushed to the wrong
+   side of an Arabic page. */
+.doc-p, .doc-list, .doc-heading, .doc-table th, .doc-table td, #kind, .banner {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.doc-p { margin: 0 0 12px; }
+
+.doc-list { margin: 0 0 6px; padding-inline-start: 6px; }
+
+.doc-space { height: 8px; }
+
+.doc-table {
+  border-collapse: collapse;
+  margin: 14px 0 18px;
+  font-size: 13.5px;
+}
+
+.doc-table th,
+.doc-table td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: start;
+  vertical-align: top;
+}
+
+.doc-table th { background: var(--surface-2); font-weight: 600; }
+
+.grid .rownum {
+  color: var(--muted);
+  font-weight: 400;
+  background: var(--surface);
+  width: 44px;
+  text-align: center;
+}
+
+main:has(.grid) { max-width: none; overflow-x: auto; }
+
+.banner.ok { color: var(--accent); }
+
+[contenteditable='true'] {
+  outline: 1px dashed var(--border);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+[contenteditable='true']:focus {
+  outline: 1px solid var(--accent);
+}
+
+button.active { background: var(--surface-3, var(--surface-2)); border-color: var(--accent); }

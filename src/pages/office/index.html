@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <header>
+      <div class="meta">
+        <h1 id="name"></h1>
+        <p id="kind"></p>
+      </div>
+      <div class="actions">
+        <button id="edit"></button>
+        <button id="save" class="primary" hidden></button>
+        <button id="open"></button>
+      </div>
+    </header>
+
+    <p class="banner" id="banner"></p>
+    <p class="banner error" id="error" hidden></p>
+
+    <div class="sheets" id="sheets" hidden></div>
+    <p class="banner ok" id="status" hidden></p>
+    <main id="doc"></main>
+    <script src="page.js"></script>
+  </body>
+</html>
