@@ -18,6 +18,7 @@ const { TabManager } = require('./tabs');
 const debug = require('./debug');
 const imageSaver = require('./image-saver');
 const { actionFor } = require('./shortcuts');
+const autoMinimize = require('./auto-minimize');
 
 const windows = new Map(); // window id -> entry
 let privateCounter = 0;
@@ -248,6 +249,10 @@ async function createBrowserWindow(options = {}) {
     if (!win.isDestroyed()) win.close();
   });
   tabs.on('shortcut', (action) => handleShortcut(entry, action));
+
+  // Auto-minimize when idle: this window's own activity clock, and its media
+  // paused and resumed around a minimize that we caused.
+  autoMinimize.attachWindow(entry);
 
   tabs.on('page-context-menu', (tab) => {
     if (!tab || win.isDestroyed()) return;

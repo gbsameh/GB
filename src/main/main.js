@@ -64,6 +64,10 @@ if (!gotLock) {
 
     ipc.register();
 
+    // Auto-minimize when idle: the watcher runs from the first window on, and
+    // does nothing at all while the setting is off.
+    require('./auto-minimize').install();
+
     nativeTheme.on('updated', () => {
       if (themes.mode() !== 'system') return;
       const payload = browserWindows.broadcastTheme();
@@ -85,6 +89,124 @@ if (!gotLock) {
             const active = entry.tabs.active();
             if (active) entry.tabs.load(active, targetUrl);
             await new Promise((resolve) => setTimeout(resolve, 7000));
+          }
+          if (process.env.GB_IDLE_REAL_TEST) {
+            // The same feature with the real clock: one minute, nothing forced.
+            const autoMinimize = require('./auto-minimize');
+            const win = entry.win;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const tab = entry.tabs.active();
+            const readVideo = () =>
+              tab.webContents.executeJavaScript(
+                "(function(){ var v = document.getElementById('v'); return v ? { paused: v.paused, time: Number(v.currentTime.toFixed(2)) } : { missing: true }; })()",
+                true
+              );
+            autoMinimize.set({ enabled: true, minutes: 1 });
+            console.log('[idle-real] setting', JSON.stringify(autoMinimize.status()));
+            entry.tabs.load(tab, 'http://127.0.0.1:8765/test/idle.html');
+            await sleep(6000);
+            console.log('[idle-real] playing at start', JSON.stringify(await readVideo()));
+            const started = Date.now();
+            let minimizedAfter = 0;
+            for (let i = 0; i < 25; i += 1) {
+              await sleep(3000);
+              if (win.isMinimized()) {
+                minimizedAfter = Math.round((Date.now() - started) / 1000);
+                break;
+              }
+            }
+            console.log('[idle-real] minimized', win.isMinimized(), 'after', minimizedAfter, 's more');
+            await sleep(800);
+            console.log('[idle-real] video while minimized', JSON.stringify(await readVideo()));
+            win.restore();
+            await sleep(2000);
+            console.log('[idle-real] video after restore', JSON.stringify(await readVideo()));
+            await debug.capture(tab.webContents, shotBase + '-idle-real-resumed.png');
+            autoMinimize.set({ enabled: false });
+          }
+          if (process.env.GB_IDLE_TEST) {
+            const autoMinimize = require('./auto-minimize');
+            const { powerMonitor } = require('electron');
+            const settings = require('./settings');
+            const win = entry.win;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const tab = entry.tabs.active();
+            const readVideo = () =>
+              tab.webContents.executeJavaScript(
+                "(function(){ var v = document.getElementById('v'); return v ? { paused: v.paused, time: Number(v.currentTime.toFixed(2)) } : { missing: true }; })()",
+                true
+              );
+
+            settings.set('autoMinimize', { enabled: false, minutes: 5 });
+            console.log('[idle] default', JSON.stringify(autoMinimize.status()));
+            let systemIdle = -1;
+            try {
+              systemIdle = powerMonitor.getSystemIdleTime();
+            } catch (err) {
+              systemIdle = 'error: ' + (err && err.message);
+            }
+            console.log('[idle] system idle seconds', JSON.stringify(systemIdle));
+
+            entry.tabs.load(tab, process.env.GB_IDLE_URL || 'http://127.0.0.1:8765/test/idle.html');
+            await sleep(6000);
+            console.log('[idle] focused', win.isFocused(), 'playing', JSON.stringify(await readVideo()));
+            await debug.capture(tab.webContents, shotBase + '-idle-playing.png');
+
+            // Off: an idle check must do nothing at all.
+            const offCheck = await autoMinimize.tick(9999);
+            console.log('[idle] check while off', JSON.stringify(offCheck), 'minimized', win.isMinimized());
+
+            // The number the user types is respected, and clamped to 1-120.
+            console.log('[idle] minutes 2 ->', JSON.stringify(autoMinimize.set({ minutes: 2 })));
+            console.log('[idle] minutes 500 ->', JSON.stringify(autoMinimize.set({ minutes: 500 })));
+
+            // On, but idle shorter than the chosen time: still nothing.
+            autoMinimize.set({ enabled: true, minutes: 5 });
+            const shortCheck = await autoMinimize.tick(60);
+            console.log('[idle] 60s idle with 5 minutes set', JSON.stringify(shortCheck), 'minimized', win.isMinimized());
+
+            // On and past the chosen time: minimize, and the video pauses.
+            const fired = await autoMinimize.tick(400);
+            await sleep(1200);
+            console.log('[idle] 400s idle with 5 minutes set', JSON.stringify(fired), 'minimized now', win.isMinimized(), 'visible', win.isVisible());
+            const afterMinimize = await readVideo();
+            console.log('[idle] video after minimize', JSON.stringify(afterMinimize));
+            await debug.capture(tab.webContents, shotBase + '-idle-minimized.png');
+
+            // Back again: the same video carries on from where it stopped.
+            win.restore();
+            await sleep(2000);
+            const afterRestore = await readVideo();
+            console.log('[idle] video after restore', JSON.stringify(afterRestore), 'stopped at', JSON.stringify(afterMinimize.time));
+            await debug.capture(tab.webContents, shotBase + '-idle-resumed.png');
+
+            autoMinimize.set({ enabled: false });
+            console.log('[idle] turned off again', JSON.stringify(autoMinimize.status()));
+
+            const settingsWin = require('./settings-window').open(entry);
+            await sleep(3500);
+            if (settingsWin && !settingsWin.isDestroyed()) {
+              const info = await settingsWin.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-autoMin'); if (!s) return { present: false }; s.scrollIntoView({ block: 'start' }); return { present: true, title: s.querySelector('h2').textContent, rows: [].slice.call(s.querySelectorAll('.row-label > div:first-child')).map(function(n){ return n.textContent; }), toggle: (s.querySelector('.toggle') || {}).textContent || '', value: (s.querySelector('input[type=number]') || {}).value || '' }; })()",
+                true
+              );
+              console.log('[idle] settings', JSON.stringify(info));
+              await sleep(700);
+              await debug.capture(settingsWin.webContents, shotBase + '-idle-settings.png');
+
+              // The same section in English, then back to Arabic.
+              await settingsWin.webContents.executeJavaScript("window.gbSettings.set('language','en')", true);
+              await sleep(1600);
+              const english = await settingsWin.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-autoMin'); if (!s) return { present: false }; s.scrollIntoView({ block: 'start' }); return { present: true, title: s.querySelector('h2').textContent, rows: [].slice.call(s.querySelectorAll('.row-label > div:first-child')).map(function(n){ return n.textContent; }), toggle: (s.querySelector('.toggle') || {}).textContent || '' }; })()",
+                true
+              );
+              console.log('[idle] settings english', JSON.stringify(english));
+              await sleep(700);
+              await debug.capture(settingsWin.webContents, shotBase + '-idle-settings-en.png');
+              await settingsWin.webContents.executeJavaScript("window.gbSettings.set('language','ar')", true);
+              await sleep(600);
+            }
           }
           if (process.env.GB_FOCUS_TEST) {
             const focus = require('./focus');

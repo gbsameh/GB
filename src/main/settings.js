@@ -35,6 +35,13 @@ const SCHEMA = {
       windows: { type: 'stringList', default: [], maxItems: 20, maxLength: 60 },
     },
   },
+  autoMinimize: {
+    type: 'object',
+    fields: {
+      enabled: { type: 'boolean', default: false },
+      minutes: { type: 'number', default: 5, min: 1, max: 120 },
+    },
+  },
   transparency: {
     type: 'object',
     fields: {

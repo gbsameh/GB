@@ -657,5 +657,14 @@
     "save": "Save",
     "saved": "Saved.",
     "note": "Focus mode is a local list and a local schedule. It blocks the sites you chose inside the windows you set, and nothing else."
+  },
+  "autoMin": {
+    "sectionTitle": "Auto-minimize when idle",
+    "sectionHint": "Off by default. When it is on, GB minimizes itself to the taskbar after the time you set with no keyboard or mouse input. Tabs and pages stay exactly as they are.",
+    "enable": "Auto-minimize",
+    "enableHint": "On: after the idle time below, the window minimizes itself. Off: nothing changes.",
+    "minutes": "Idle time",
+    "minutesHint": "Minutes with no keyboard or mouse input before GB minimizes itself. 1 to 120.",
+    "note": "When GB minimizes itself this way, anything playing in the window's tabs is paused, and it starts again from the same spot when you bring the window back. Most sites pause properly; a site with a custom player of its own may keep playing. Minimizing the window yourself does not pause anything."
   }
 }

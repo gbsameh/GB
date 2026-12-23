@@ -289,6 +289,8 @@ class TabManager extends EventEmitter {
     wc.on('context-menu', () => this.emit('page-context-menu', tab));
 
     wc.on('before-input-event', (event, input) => {
+      // Any key in a page counts as the user being there, for auto-minimize.
+      this.emit('activity');
       const action = actionFor(input);
       if (!action) return;
       event.preventDefault();

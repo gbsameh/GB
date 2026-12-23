@@ -30,6 +30,7 @@ const assistant = require('./assistant');
 const lock = require('./lock');
 const office = require('./office');
 const focus = require('./focus');
+const autoMinimize = require('./auto-minimize');
 
 // Reader defaults, overridable from settings.
 function readerSettings() {
@@ -343,6 +344,11 @@ function registerTabs() {
 }
 
 function registerAdblock() {
+  // --- auto-minimize when idle ---------------------------------------------
+  handle('autoMinimize:status', () => ({ ok: true, autoMinimize: autoMinimize.status() }));
+
+  handle('autoMinimize:set', (event, payload) => ({ ok: true, autoMinimize: autoMinimize.set(payload || {}) }));
+
   // --- focus mode ---------------------------------------------------------
   handle('focus:status', () => ({ ok: true, focus: focus.status() }));
 

@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('gbSettings', {
   focusSites: (text) => invoke('focus:sites', { text }),
   focusAddWindow: (spec) => invoke('focus:add-window', { spec }),
   focusRemoveWindow: (spec) => invoke('focus:remove-window', { spec }),
+  autoMinimizeStatus: () => invoke('autoMinimize:status'),
+  autoMinimizeSet: (payload) => invoke('autoMinimize:set', payload),
   transparencyStatus: () => invoke('transparency:status'),
   lockStatus: () => invoke('lock:status'),
   lockEnable: (password, idleMinutes) => invoke('lock:enable', { password, idleMinutes }),

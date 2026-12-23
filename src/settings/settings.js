@@ -33,6 +33,7 @@ const S = {
   lockFile: '',
   transparency: {},
   focus: {},
+  autoMin: {},
 };
 
 function t(key, vars) {
@@ -550,6 +551,52 @@ async function refreshFocus() {
     if (result && result.focus) S.focus = result.focus;
   } catch (err) {
     S.focus = {};
+  }
+}
+
+function buildAutoMinimize() {
+  const node = section('autoMin', 'autoMin.sectionTitle', 'autoMin.sectionHint');
+  const status = S.autoMin || {};
+  const enabled = status.enabled === true;
+  const minutes = Number(status.minutes) || 5;
+
+  const toggle = toggleButton(enabled ? t('settings.on') : t('settings.off'), enabled, () =>
+    setAutoMinimize({ enabled: !enabled })
+  );
+  node.appendChild(row('autoMin.enable', t('autoMin.enableHint'), toggle, 'auto minimize idle taskbar leave'));
+
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = '1';
+  input.max = '120';
+  input.value = String(minutes);
+  input.style.width = '80px';
+  input.addEventListener('change', () => setAutoMinimize({ minutes: Number(input.value) || 5 }));
+  node.appendChild(row('autoMin.minutes', t('autoMin.minutesHint'), input, 'idle minutes duration time taskbar'));
+
+  const note = document.createElement('p');
+  note.className = 'section-hint';
+  note.textContent = t('autoMin.note');
+  node.appendChild(note);
+  return node;
+}
+
+async function setAutoMinimize(patch) {
+  try {
+    const result = await window.gbSettings.autoMinimizeSet(patch || {});
+    if (result && result.autoMinimize) S.autoMin = result.autoMinimize;
+  } catch (err) {
+    S.autoMin = S.autoMin || {};
+  }
+  render();
+}
+
+async function refreshAutoMinimize() {
+  try {
+    const result = await window.gbSettings.autoMinimizeStatus();
+    if (result && result.autoMinimize) S.autoMin = result.autoMinimize;
+  } catch (err) {
+    S.autoMin = {};
   }
 }
 
@@ -1193,6 +1240,7 @@ const SECTIONS = [
   ['reader', 'reader', 'reader.sectionTitle', () => buildReader()],
   ['assistant', 'sparkle', 'assistant.sectionTitle', () => buildAssistant()],
   ['lock', 'shieldOn', 'lock.sectionTitle', () => buildLock()],
+  ['autoMin', 'minimize', 'autoMin.sectionTitle', () => buildAutoMinimize()],
   ['transparency', 'sun', 'transparency.sectionTitle', () => buildTransparency()],
   ['focus', 'shieldOn', 'focus.sectionTitle', () => buildFocus()],
   ['passwords', 'shieldOn', 'settings.section.passwords', () => buildPasswords()],
@@ -1351,6 +1399,7 @@ async function boot() {
   await refreshLock();
   await refreshTransparency();
   await refreshFocus();
+  await refreshAutoMinimize();
   if (data.lockFile) S.lockFile = data.lockFile;
   wire();
   render();

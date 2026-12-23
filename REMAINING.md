@@ -1,5 +1,26 @@
 # Remaining work (v1)
 
+## Added in 1.5.0: auto-minimize when idle
+
+Built and run here on Linux under Xvfb with a real window manager. Open items:
+
+1. Idle is the operating system's own idle time (which sees the mouse anywhere
+   on the machine) combined with GB's key events, whichever is larger. On
+   Windows the OS clock is the reliable one; on a Linux desktop with no
+   screensaver extension it can stay at zero, and then only GB's own key events
+   count. It was verified here on Linux with both clocks present.
+2. Pausing walks the page's own <video> and <audio> elements. A site that plays
+   through a custom player of its own (canvas, Web Audio, a plugin) may keep
+   playing, and so may media inside a cross-origin frame, which GB cannot
+   script. The README says so.
+3. Only the window the user is actually in minimizes itself. A window behind
+   another one is left alone rather than minimized out from under the user.
+4. The minimize is real on Windows and on Linux with a window manager; under a
+   bare X server with no window manager it is a no-op. This was checked with
+   xfwm4 running.
+5. A video left playing with no input pauses when the time is up, by design.
+   Whether that is what a user wants is a taste call, so the feature ships off.
+
 ## Added in 1.4.0, and what is still open in it
 
 Shields, workspaces, read later and focus mode are built and were run here on
