@@ -1,0 +1,63 @@
+{
+  "id": "space",
+  "order": 3,
+  "name": {
+    "ar": "فضائي",
+    "en": "Space"
+  },
+  "accent": {
+    "--accent": "#6EE7FF",
+    "--accent-soft": "rgba(110, 231, 255, 0.16)",
+    "--wordmark-2": "#FF8AE7",
+    "--start-glow-1": "rgba(110, 231, 255, 0.20)",
+    "--start-glow-2": "rgba(255, 138, 231, 0.10)",
+    "--private": "#C08BFF"
+  },
+  "fonts": {
+    "--font-ui": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif",
+    "--font-heading": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif"
+  },
+  "decor": {
+    "--start-bg-image": "radial-gradient(1.2px 1.2px at 24px 36px, rgba(255,255,255,0.55) 50%, transparent 51%), radial-gradient(1px 1px at 96px 118px, rgba(110,231,255,0.55) 50%, transparent 51%), radial-gradient(1.4px 1.4px at 148px 64px, rgba(255,138,231,0.45) 50%, transparent 51%)",
+    "--start-bg-size": "180px 180px"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#070A14",
+      "--surface": "#0C1120",
+      "--surface-2": "#111930",
+      "--surface-3": "#182241",
+      "--border": "#22304F",
+      "--text": "#E6F1FF",
+      "--text-muted": "#8FA6C8",
+      "--danger": "#FF6B8A",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.6)",
+      "--tab-active-bg": "#111930",
+      "--wordmark-1": "#FFFFFF",
+      "--accent-contrast": "#04121B",
+      "--start-tint": "rgba(7, 10, 20, 0.70)",
+      "--bg-soft": "#0C1120",
+      "--panel": "#111930",
+      "--muted": "#8FA6C8"
+    },
+    "light": {
+      "--bg": "#EEF3FB",
+      "--surface": "#FFFFFF",
+      "--surface-2": "#E4ECF8",
+      "--surface-3": "#D6E2F3",
+      "--border": "#C3D3EA",
+      "--text": "#0B1730",
+      "--text-muted": "#4C6285",
+      "--danger": "#C03A5A",
+      "--shadow": "0 10px 30px rgba(11, 23, 48, 0.12)",
+      "--tab-active-bg": "#FFFFFF",
+      "--wordmark-1": "#0A1730",
+      "--accent-contrast": "#04121B",
+      "--start-tint": "rgba(238, 243, 251, 0.66)",
+      "--bg-soft": "#FFFFFF",
+      "--panel": "#E4ECF8",
+      "--muted": "#4C6285"
+    }
+  },
+  "startBg": "theme"
+}

@@ -1,0 +1,59 @@
+{
+  "id": "egyptian",
+  "order": 4,
+  "name": {
+    "ar": "مصري",
+    "en": "Egyptian"
+  },
+  "accent": {
+    "--accent": "#E0B341",
+    "--accent-soft": "rgba(224, 179, 65, 0.18)",
+    "--wordmark-2": "#F2CE6B",
+    "--start-glow-1": "rgba(224, 179, 65, 0.18)",
+    "--start-glow-2": "rgba(58, 106, 191, 0.16)",
+    "--private": "#7FA6E8"
+  },
+  "fonts": {
+    "--font-ui": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif",
+    "--font-heading": "\"Palatino Linotype\", \"Book Antiqua\", Georgia, \"Traditional Arabic\", serif"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#0B1630",
+      "--surface": "#101E3C",
+      "--surface-2": "#16264A",
+      "--surface-3": "#1D3157",
+      "--border": "#29406B",
+      "--text": "#F4EAD0",
+      "--text-muted": "#B7A87E",
+      "--danger": "#E0705E",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.55)",
+      "--tab-active-bg": "#16264A",
+      "--wordmark-1": "#F7EFD6",
+      "--accent-contrast": "#2A1C06",
+      "--start-tint": "rgba(11, 22, 48, 0.66)",
+      "--bg-soft": "#101E3C",
+      "--panel": "#16264A",
+      "--muted": "#B7A87E"
+    },
+    "light": {
+      "--bg": "#F3EEDF",
+      "--surface": "#FFFDF4",
+      "--surface-2": "#EFE7D2",
+      "--surface-3": "#E2D7BB",
+      "--border": "#CFC09C",
+      "--text": "#1B2A4A",
+      "--text-muted": "#5C6480",
+      "--danger": "#A8472F",
+      "--shadow": "0 10px 30px rgba(27, 42, 74, 0.12)",
+      "--tab-active-bg": "#FFFDF4",
+      "--wordmark-1": "#14224A",
+      "--accent-contrast": "#2A1C06",
+      "--start-tint": "rgba(243, 238, 223, 0.70)",
+      "--bg-soft": "#FFFDF4",
+      "--panel": "#EFE7D2",
+      "--muted": "#5C6480"
+    }
+  },
+  "startBg": "theme"
+}

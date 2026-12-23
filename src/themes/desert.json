@@ -1,0 +1,59 @@
+{
+  "id": "desert",
+  "order": 6,
+  "name": {
+    "ar": "صحراء",
+    "en": "Desert"
+  },
+  "accent": {
+    "--accent": "#C98A4B",
+    "--accent-soft": "rgba(201, 138, 75, 0.18)",
+    "--wordmark-2": "#E0A468",
+    "--start-glow-1": "rgba(201, 138, 75, 0.18)",
+    "--start-glow-2": "rgba(150, 96, 50, 0.10)",
+    "--private": "#B98FD8"
+  },
+  "fonts": {
+    "--font-ui": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif",
+    "--font-heading": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#201A14",
+      "--surface": "#2A2119",
+      "--surface-2": "#332820",
+      "--surface-3": "#3E3127",
+      "--border": "#4C3C2E",
+      "--text": "#F1E4D2",
+      "--text-muted": "#C0A98C",
+      "--danger": "#E0705E",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.5)",
+      "--tab-active-bg": "#332820",
+      "--wordmark-1": "#F7EEDF",
+      "--accent-contrast": "#2A1608",
+      "--start-tint": "rgba(32, 26, 20, 0.60)",
+      "--bg-soft": "#2A2119",
+      "--panel": "#332820",
+      "--muted": "#C0A98C"
+    },
+    "light": {
+      "--bg": "#F5EADB",
+      "--surface": "#FFF9F0",
+      "--surface-2": "#F1E3D0",
+      "--surface-3": "#E7D6BF",
+      "--border": "#D8C3A8",
+      "--text": "#3A2C1E",
+      "--text-muted": "#7A6449",
+      "--danger": "#A8472F",
+      "--shadow": "0 10px 30px rgba(58, 44, 30, 0.12)",
+      "--tab-active-bg": "#FFF9F0",
+      "--wordmark-1": "#33261A",
+      "--accent-contrast": "#2A1608",
+      "--start-tint": "rgba(245, 234, 219, 0.70)",
+      "--bg-soft": "#FFF9F0",
+      "--panel": "#F1E3D0",
+      "--muted": "#7A6449"
+    }
+  },
+  "startBg": "theme"
+}

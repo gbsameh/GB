@@ -26,7 +26,7 @@ const WALLPAPER_NAMES = {
 };
 // One generated gradient per theme, used when a wallpaper file is missing.
 const FALLBACK_PREFIX = 'fallback-';
-const DEFAULT_THEME = 'dark-mint';
+const DEFAULT_THEME = 'modern';
 const MODES = ['light', 'dark', 'system'];
 
 let cache = null;
@@ -34,7 +34,8 @@ let cache = null;
 const FALLBACK = {
   id: DEFAULT_THEME,
   order: 0,
-  name: { ar: 'نعناعي', en: 'Mint' },
+  name: { ar: 'حديث', en: 'Modern' },
+  startBg: 'wallpaper',
   accent: {
     '--accent': '#3DDC97',
     '--accent-soft': 'rgba(61, 220, 151, 0.16)',
@@ -89,6 +90,9 @@ function loadAll() {
       const raw = JSON.parse(fs.readFileSync(path.join(THEMES_DIR, file), 'utf8'));
       if (!raw || !raw.id || !raw.accent || !raw.palettes) continue;
       if (!raw.palettes.dark || !raw.palettes.light) continue;
+      // fonts and decor are just more custom properties: merge them into the
+      // accent block so tokens() hands the UI one flat map.
+      const accent = Object.assign({}, raw.accent, raw.fonts || {}, raw.decor || {});
       themes.push({
         id: String(raw.id),
         order: Number(raw.order) || 99,
@@ -96,7 +100,8 @@ function loadAll() {
           ar: (raw.name && raw.name.ar) || raw.id,
           en: (raw.name && raw.name.en) || raw.id,
         },
-        accent: raw.accent,
+        accent: accent,
+        startBg: raw.startBg === 'theme' ? 'theme' : 'wallpaper',
         palettes: raw.palettes,
       });
     } catch (err) {
@@ -225,9 +230,12 @@ function wallpaper() {
 }
 
 function payload() {
+  const transparency = require('./transparency');
   const theme = get(activeId());
   const userWallpaper = wallpaper();
-  const builtin = builtinWallpaper();
+  // A theme that carries its own paper, sand or star field shows that instead
+  // of the stock wallpaper; a wallpaper the user picked himself always wins.
+  const builtin = theme.startBg === 'theme' ? null : builtinWallpaper();
   return {
     themeId: theme.id,
     reduceMotion: require('./settings').get('reduceMotion') === true,
@@ -236,8 +244,12 @@ function payload() {
     resolvedMode: resolvedMode(),
     dark: resolvedMode() === 'dark',
     tokens: tokens(),
-    wallpaper: userWallpaper ? 'gb://start/wallpaper' : builtin ? builtin.url : fallbackWallpaper() ? fallbackWallpaper().url : null,
-    wallpaperKind: userWallpaper ? 'user' : builtin ? 'builtin' : 'fallback',
+    // The chrome gets the same tokens, with translucent surfaces when the user
+    // asked for them. The page area is never touched by this.
+    chromeTokens: transparency.chromeTokens(tokens()),
+    transparency: transparency.status(),
+    wallpaper: userWallpaper ? 'gb://start/wallpaper' : builtin ? builtin.url : null,
+    wallpaperKind: userWallpaper ? 'user' : builtin ? 'builtin' : 'theme',
     wallpapers: wallpapers(),
     startTiles: settings.get('startTiles') !== false,
     themes: list(),

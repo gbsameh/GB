@@ -1,0 +1,59 @@
+{
+  "id": "cinematic",
+  "order": 7,
+  "name": {
+    "ar": "سينمائي",
+    "en": "Cinematic"
+  },
+  "accent": {
+    "--accent": "#F0A93B",
+    "--accent-soft": "rgba(240, 169, 59, 0.18)",
+    "--wordmark-2": "#FFC46B",
+    "--start-glow-1": "rgba(240, 169, 59, 0.20)",
+    "--start-glow-2": "rgba(200, 90, 30, 0.12)",
+    "--private": "#C08BFF"
+  },
+  "fonts": {
+    "--font-ui": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif",
+    "--font-heading": "\"Segoe UI\", \"Segoe UI Variable\", \"Noto Naskh Arabic\", Tahoma, system-ui, sans-serif"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#0D0B0A",
+      "--surface": "#151210",
+      "--surface-2": "#1D1815",
+      "--surface-3": "#27201B",
+      "--border": "#332A23",
+      "--text": "#F2E9DE",
+      "--text-muted": "#A99885",
+      "--danger": "#E0574F",
+      "--shadow": "0 20px 48px rgba(0, 0, 0, 0.65)",
+      "--tab-active-bg": "#1D1815",
+      "--wordmark-1": "#FFF3E2",
+      "--accent-contrast": "#2A1A06",
+      "--start-tint": "rgba(13, 11, 10, 0.68)",
+      "--bg-soft": "#151210",
+      "--panel": "#1D1815",
+      "--muted": "#A99885"
+    },
+    "light": {
+      "--bg": "#F4EEE6",
+      "--surface": "#FFFBF6",
+      "--surface-2": "#EFE7DD",
+      "--surface-3": "#E4D9CB",
+      "--border": "#D5C7B6",
+      "--text": "#221A13",
+      "--text-muted": "#6B5B4B",
+      "--danger": "#A83A32",
+      "--shadow": "0 10px 30px rgba(34, 26, 19, 0.12)",
+      "--tab-active-bg": "#FFFBF6",
+      "--wordmark-1": "#1F1710",
+      "--accent-contrast": "#2A1A06",
+      "--start-tint": "rgba(244, 238, 230, 0.70)",
+      "--bg-soft": "#FFFBF6",
+      "--panel": "#EFE7DD",
+      "--muted": "#6B5B4B"
+    }
+  },
+  "startBg": "theme"
+}

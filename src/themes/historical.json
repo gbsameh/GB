@@ -1,0 +1,59 @@
+{
+  "id": "historical",
+  "order": 2,
+  "name": {
+    "ar": "تاريخي",
+    "en": "Historical"
+  },
+  "accent": {
+    "--accent": "#C9A227",
+    "--accent-soft": "rgba(201, 162, 39, 0.18)",
+    "--wordmark-2": "#D8B65A",
+    "--start-glow-1": "rgba(201, 162, 39, 0.16)",
+    "--start-glow-2": "rgba(150, 110, 40, 0.10)",
+    "--private": "#9B7BD4"
+  },
+  "fonts": {
+    "--font-ui": "Georgia, \"Palatino Linotype\", \"Book Antiqua\", \"Traditional Arabic\", \"Noto Naskh Arabic\", \"Times New Roman\", serif",
+    "--font-heading": "Georgia, \"Palatino Linotype\", \"Book Antiqua\", \"Traditional Arabic\", \"Noto Naskh Arabic\", \"Times New Roman\", serif"
+  },
+  "palettes": {
+    "dark": {
+      "--bg": "#1E1811",
+      "--surface": "#262019",
+      "--surface-2": "#2E271E",
+      "--surface-3": "#383024",
+      "--border": "#443A2C",
+      "--text": "#F3E9D8",
+      "--text-muted": "#BFAE92",
+      "--danger": "#D9736B",
+      "--shadow": "0 18px 44px rgba(0, 0, 0, 0.5)",
+      "--tab-active-bg": "#2E271E",
+      "--wordmark-1": "#F7EEDD",
+      "--accent-contrast": "#2A1C06",
+      "--start-tint": "rgba(30, 24, 17, 0.62)",
+      "--bg-soft": "#262019",
+      "--panel": "#2E271E",
+      "--muted": "#BFAE92"
+    },
+    "light": {
+      "--bg": "#F6EFE1",
+      "--surface": "#FFFBF1",
+      "--surface-2": "#F0E6D2",
+      "--surface-3": "#E6D9C0",
+      "--border": "#D8C9AC",
+      "--text": "#33291B",
+      "--text-muted": "#6E5F46",
+      "--danger": "#A63D33",
+      "--shadow": "0 10px 30px rgba(58, 42, 22, 0.12)",
+      "--tab-active-bg": "#FFFBF1",
+      "--wordmark-1": "#2E2415",
+      "--accent-contrast": "#2A1C06",
+      "--start-tint": "rgba(246, 239, 225, 0.72)",
+      "--bg-soft": "#FFFBF1",
+      "--panel": "#F0E6D2",
+      "--muted": "#6E5F46"
+    }
+  },
+  "startBg": "theme"
+}
