@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <main>
+      <h1 id="title"></h1>
+      <p class="url" id="url"></p>
+
+      <div class="qr-wrap">
+        <canvas id="qr" width="300" height="300"></canvas>
+        <p class="qr-note" id="qrNote"></p>
+      </div>
+
+      <div class="actions">
+        <button id="copy" class="primary"></button>
+        <button id="open"></button>
+        <button id="print"></button>
+        <button id="save"></button>
+      </div>
+
+      <p class="note" id="note"></p>
+      <p class="status" id="status" hidden></p>
+    </main>
+    <script src="qr.js"></script>
+    <script src="page.js"></script>
+  </body>
+</html>
