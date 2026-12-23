@@ -30,6 +30,8 @@ function emptyState() {
     version: 1,
     folders: [{ id: DEFAULT_FOLDER, name: 'Bookmarks', order: 0, builtin: true }],
     bookmarks: [],
+    workspaces: [],
+    readLater: [],
     history: [],
     nextId: 1,
   };
@@ -63,10 +65,42 @@ function normalise(raw) {
         .filter((item) => item && typeof item.url === 'string' && /^https?:|^file:/i.test(item.url))
         .slice(0, HISTORY_CAP)
     : [];
+  const workspaces = Array.isArray(raw.workspaces)
+    ? raw.workspaces
+        .filter((item) => item && typeof item.name === 'string' && Array.isArray(item.tabs))
+        .slice(0, 200)
+        .map((item) => ({
+          id: String(item.id || ''),
+          name: String(item.name).slice(0, 80),
+          createdAt: Number(item.createdAt) || Date.now(),
+          updatedAt: Number(item.updatedAt) || Number(item.createdAt) || Date.now(),
+          tabs: item.tabs
+            .filter((tab) => tab && typeof tab.url === 'string' && /^https?:|^file:|^gb:/i.test(tab.url))
+            .slice(0, 60)
+            .map((tab) => ({ url: String(tab.url).slice(0, 4096), title: String(tab.title || '').slice(0, 300) })),
+        }))
+        .filter((item) => item.id && item.name)
+    : [];
+  const readLater = Array.isArray(raw.readLater)
+    ? raw.readLater
+        .filter((item) => item && typeof item.path === 'string' && typeof item.url === 'string')
+        .slice(0, 500)
+        .map((item) => ({
+          id: String(item.id || ''),
+          url: String(item.url).slice(0, 4096),
+          title: String(item.title || item.url).slice(0, 300),
+          path: String(item.path),
+          text: String(item.text || '').slice(0, 20000),
+          savedAt: Number(item.savedAt) || Date.now(),
+        }))
+        .filter((item) => item.id)
+    : [];
   const state = {
     version: 1,
     folders: folders.length ? folders : base.folders,
     bookmarks,
+    workspaces,
+    readLater,
     history,
     nextId: Number(raw.nextId) > 0 ? Math.floor(Number(raw.nextId)) : 1,
   };
@@ -505,8 +539,150 @@ function stats() {
   };
 }
 
+function readLaterList() {
+  const state = load();
+  return state.readLater
+    .slice()
+    .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))
+    .map((item) => ({ ...item }));
+}
+
+function findReadLater(id) {
+  const state = load();
+  return state.readLater.find((item) => item.id === id) || null;
+}
+
+function addReadLater(input) {
+  const state = load();
+  const item = {
+    id: String((input && input.id) || 'rl-' + Date.now()),
+    url: String((input && input.url) || ''),
+    title: String((input && input.title) || ''),
+    path: String((input && input.path) || ''),
+    text: String((input && input.text) || ''),
+    savedAt: Date.now(),
+  };
+  state.readLater.unshift(item);
+  if (state.readLater.length > 500) state.readLater.length = 500;
+  save();
+  return { ...item };
+}
+
+function removeReadLater(id) {
+  const state = load();
+  const index = state.readLater.findIndex((item) => item.id === id);
+  if (index === -1) return false;
+  state.readLater.splice(index, 1);
+  save();
+  return true;
+}
+
+function workspaces() {
+  const state = load();
+  return state.workspaces
+    .slice()
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      tabs: item.tabs.map((tab) => ({ ...tab })),
+      count: item.tabs.length,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+    }));
+}
+
+function findWorkspace(id) {
+  const state = load();
+  return state.workspaces.find((item) => item.id === id) || null;
+}
+
+function cleanTabs(tabs) {
+  return (Array.isArray(tabs) ? tabs : [])
+    .filter((tab) => tab && typeof tab.url === 'string' && /^https?:|^file:|^gb:/i.test(tab.url))
+    .slice(0, 60)
+    .map((tab) => ({ url: String(tab.url).slice(0, 4096), title: String(tab.title || '').slice(0, 300) }));
+}
+
+function saveWorkspace(input) {
+  const state = load();
+  const name = String((input && input.name) || '').trim().slice(0, 80);
+  if (!name) return { ok: false, error: 'no-name' };
+  const tabs = cleanTabs(input && input.tabs);
+  if (!tabs.length) return { ok: false, error: 'no-tabs' };
+  const now = Date.now();
+  const workspace = {
+    id: 'ws-' + (state.nextId += 1),
+    name: name,
+    tabs: tabs,
+    createdAt: now,
+    updatedAt: now,
+  };
+  state.workspaces.unshift(workspace);
+  save();
+  return { ok: true, workspace: workspace };
+}
+
+function renameWorkspace(id, name) {
+  const workspace = findWorkspace(id);
+  const value = String(name || '').trim().slice(0, 80);
+  if (!workspace) return { ok: false, error: 'not-found' };
+  if (!value) return { ok: false, error: 'no-name' };
+  workspace.name = value;
+  workspace.updatedAt = Date.now();
+  save();
+  return { ok: true, workspace: workspace };
+}
+
+function removeWorkspace(id) {
+  const state = load();
+  const index = state.workspaces.findIndex((item) => item.id === id);
+  if (index === -1) return { ok: false, error: 'not-found' };
+  state.workspaces.splice(index, 1);
+  save();
+  return { ok: true };
+}
+
+function addTabToWorkspace(id, tab) {
+  const workspace = findWorkspace(id);
+  if (!workspace) return { ok: false, error: 'not-found' };
+  const tabs = cleanTabs([tab]);
+  if (!tabs.length) return { ok: false, error: 'bad-tab' };
+  if (workspace.tabs.some((item) => item.url === tabs[0].url)) return { ok: true, workspace: workspace, duplicate: true };
+  if (workspace.tabs.length >= 60) return { ok: false, error: 'full' };
+  workspace.tabs.push(tabs[0]);
+  workspace.updatedAt = Date.now();
+  save();
+  return { ok: true, workspace: workspace };
+}
+
+function removeTabFromWorkspace(id, url) {
+  const workspace = findWorkspace(id);
+  if (!workspace) return { ok: false, error: 'not-found' };
+  const before = workspace.tabs.length;
+  // "example.org" and "example.org/" are the same page to a person.
+  const normalise = (value) => String(value || '').replace(/\/+$/, '');
+  const target = normalise(url);
+  workspace.tabs = workspace.tabs.filter((item) => normalise(item.url) !== target);
+  if (workspace.tabs.length === before) return { ok: false, error: 'not-found' };
+  workspace.updatedAt = Date.now();
+  save();
+  return { ok: true, workspace: workspace };
+}
+
 module.exports = {
   DEFAULT_FOLDER,
+  readLaterList,
+  findReadLater,
+  addReadLater,
+  removeReadLater,
+  workspaces,
+  saveWorkspace,
+  renameWorkspace,
+  removeWorkspace,
+  addTabToWorkspace,
+  removeTabFromWorkspace,
+  findWorkspace,
   folders,
   addFolder,
   renameFolder,
