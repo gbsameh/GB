@@ -147,6 +147,15 @@ async function loadStore() {
   }
 }
 
+async function loadMotion() {
+  try {
+    const theme = await readJson('/theme');
+    document.documentElement.classList.toggle('reduce-motion', !!theme.reduceMotion);
+  } catch (err) {
+    /* the page still works without it */
+  }
+}
+
 async function loadTheme() {
   try {
     const theme = await readJson('/theme');
@@ -176,6 +185,7 @@ window.gbApplyTheme = () => {
 window.gbApplyLanguage = async () => {
   await loadLanguage();
   await loadTheme();
+  await loadMotion();
   await loadStore();
 };
 
@@ -200,6 +210,7 @@ async function main() {
 
   await loadLanguage();
   await loadTheme();
+  await loadMotion();
   await loadStore();
   document.getElementById('query').focus();
 }

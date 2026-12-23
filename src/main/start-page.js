@@ -15,7 +15,14 @@ const themes = require('./themes');
 const SRC_DIR = path.join(__dirname, '..');
 const START_DIR = path.join(SRC_DIR, 'start');
 const PAGES_DIR = path.join(SRC_DIR, 'pages');
-const PAGE_HOSTS = { start: START_DIR, bookmarks: path.join(PAGES_DIR, 'bookmarks'), history: path.join(PAGES_DIR, 'history') };
+const PAGE_HOSTS = {
+  start: START_DIR,
+  bookmarks: path.join(PAGES_DIR, 'bookmarks'),
+  history: path.join(PAGES_DIR, 'history'),
+  downloads: path.join(PAGES_DIR, 'downloads'),
+  split: path.join(PAGES_DIR, 'split'),
+  assistant: path.join(PAGES_DIR, 'assistant'),
+};
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');
 const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');
 

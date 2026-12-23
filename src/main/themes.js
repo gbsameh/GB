@@ -230,6 +230,7 @@ function payload() {
   const builtin = builtinWallpaper();
   return {
     themeId: theme.id,
+    reduceMotion: require('./settings').get('reduceMotion') === true,
     themeName: theme.name,
     mode: mode(),
     resolvedMode: resolvedMode(),

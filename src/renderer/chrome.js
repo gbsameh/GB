@@ -23,6 +23,10 @@ const state = {
   update: { status: 'idle', version: '', ready: false },
   tools: { status: 'idle', progress: 0, current: '', error: '' },
   bookmarked: false,
+  splitId: null,
+  panelOpen: false,
+  reduceMotion: false,
+  lastActiveId: null,
   toolsNotice: false,
   updateNotice: '',
   addressDirty: false,
@@ -113,6 +117,11 @@ function createTabNode(id) {
   return node;
 }
 
+function prefersReducedMotion() {
+  if (state.reduceMotion) return true;
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
 function renderTabs() {
   const container = el('tabs');
   const seen = new Set();
@@ -126,6 +135,7 @@ function renderTabs() {
     node.classList.toggle('active', tab.id === state.activeId);
     node.classList.toggle('loading', !!tab.loading);
     node.classList.toggle('sleeping', !!tab.sleeping);
+    node.classList.toggle('split', !!state.splitId && (tab.id === state.splitId || tab.id === state.activeId));
     const sleepMark = node.querySelector('.tab-sleep');
     if (sleepMark) sleepMark.hidden = !tab.sleeping;
     node.title = tab.title || tab.url || '';
@@ -146,7 +156,14 @@ function renderTabs() {
     }
   }
   for (const node of Array.from(container.children)) {
-    if (!seen.has(Number(node.dataset.tabId))) node.remove();
+    if (seen.has(Number(node.dataset.tabId))) continue;
+    // Let the tab shrink away before it leaves the DOM, unless motion is off.
+    if (node.classList.contains('closing') || prefersReducedMotion()) {
+      node.remove();
+      continue;
+    }
+    node.classList.add('closing');
+    setTimeout(() => node.remove(), 140);
   }
 }
 
@@ -181,6 +198,23 @@ function updateToolbar() {
     saver.hidden = !show;
     saver.title = t('saver.badge');
     saver.setAttribute('aria-label', t('saver.badge'));
+  }
+
+  const assistantBtn = el('assistant-toggle');
+  if (assistantBtn) {
+    assistantBtn.classList.toggle('active', !!state.panelOpen);
+  }
+
+  const readerBtn = el('reader-toggle');
+  if (readerBtn) {
+    readerBtn.hidden = !(tab && tab.readerAvailable);
+    readerBtn.classList.toggle('active', !!(tab && tab.readerOpen));
+  }
+
+  const splitBtn = el('split-toggle');
+  if (splitBtn) {
+    splitBtn.classList.toggle('active', !!state.splitId);
+    splitBtn.hidden = state.tabs.length < 2;
   }
 
   const translateBtn = el('translate-toggle');
@@ -431,7 +465,19 @@ function applyTabsState(payload) {
   state.tabs = payload.tabs || [];
   state.activeId = payload.activeId;
   state.bookmarked = !!payload.bookmarked;
+  state.splitId = payload.splitId || null;
+  state.panelOpen = !!payload.panelOpen;
   if (payload.adblock) state.adblock = payload.adblock;
+  if (state.activeId !== state.lastActiveId) {
+    state.lastActiveId = state.activeId;
+    const chromeNode = el('chrome');
+    if (chromeNode && !prefersReducedMotion()) {
+      chromeNode.classList.remove('switching');
+      void chromeNode.offsetWidth;
+      chromeNode.classList.add('switching');
+      setTimeout(() => chromeNode.classList.remove('switching'), 220);
+    }
+  }
   renderTabs();
   updateToolbar();
   renderAdblockControls();
@@ -511,6 +557,27 @@ function wire() {
     node.addEventListener('click', () => window.gb.window.control(node.dataset.win));
   }
 
+  const assistantBtn = el('assistant-toggle');
+  if (assistantBtn) {
+    assistantBtn.addEventListener('click', () => {
+      if (window.gb.assistant) window.gb.assistant.toggle();
+    });
+  }
+
+  const readerBtn = el('reader-toggle');
+  if (readerBtn) {
+    readerBtn.addEventListener('click', () => {
+      if (window.gb.reader) window.gb.reader.toggle();
+    });
+  }
+
+  const splitBtn = el('split-toggle');
+  if (splitBtn) {
+    splitBtn.addEventListener('click', () => {
+      if (window.gb.split) window.gb.split.menu();
+    });
+  }
+
   const translateBtn = el('translate-toggle');
   if (translateBtn) {
     translateBtn.addEventListener('click', () => {
@@ -550,6 +617,8 @@ function wire() {
 
   el('start-download').addEventListener('click', () => window.gb.downloads.start(state.quality));
   el('open-folder').addEventListener('click', () => window.gb.downloads.openFolder());
+  const manager = el('open-manager');
+  if (manager) manager.addEventListener('click', () => window.gb.downloads.manager());
 
   window.gb.on.tabsState((payload) => applyTabsState(payload));
   window.gb.on.updateState((update) => applyUpdateState(update));
@@ -586,6 +655,8 @@ async function boot() {
     document.body.textContent = 'GB could not start.';
     return;
   }
+  state.reduceMotion = !!data.reduceMotion;
+  document.documentElement.classList.toggle('reduce-motion', state.reduceMotion);
   state.lang = data.lang;
   state.dir = data.dir;
   state.strings = data.strings;

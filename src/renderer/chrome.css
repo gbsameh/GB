@@ -666,3 +666,164 @@ html[dir="rtl"] #forward .gb-icon { transform: scaleX(-1); }
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* split view: the two paired tabs are marked in the strip */
+.tab.split {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.tab.split .tab-title {
+  color: var(--accent);
+}
+
+/* ---------- motion ----------
+ * Short, quiet, and skippable. Everything here is 120-200ms and eases out, so
+ * it reads as polish rather than delay. The whole block is disabled when the
+ * user asks for reduced motion, either in the OS or in GB's settings.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tab {
+  transition: background-color 0.16s var(--ease-soft), color 0.16s var(--ease-soft),
+    box-shadow 0.16s var(--ease-soft), transform 0.16s var(--ease-out), opacity 0.16s var(--ease-soft);
+  animation: tab-in 0.16s var(--ease-out);
+}
+
+.tab:hover {
+  transform: translateY(-1px);
+}
+
+.tab.active {
+  animation: tab-activate 0.18s var(--ease-out);
+}
+
+.tab.closing {
+  animation: tab-out 0.13s var(--ease-soft) forwards;
+  pointer-events: none;
+}
+
+.tab .favicon,
+.tab .tab-title,
+.tab .tab-close {
+  transition: opacity 0.16s var(--ease-soft), transform 0.16s var(--ease-out), background-color 0.16s var(--ease-soft);
+}
+
+.tab .tab-close:hover {
+  transform: scale(1.08);
+}
+
+@keyframes tab-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes tab-out {
+  to { opacity: 0; transform: scale(0.94); }
+}
+
+@keyframes tab-activate {
+  0% { transform: scale(0.985); }
+  60% { transform: scale(1.006); }
+  100% { transform: none; }
+}
+
+.icon-btn {
+  transition: background-color 0.14s var(--ease-soft), color 0.14s var(--ease-soft), transform 0.14s var(--ease-out);
+}
+
+.icon-btn svg {
+  transition: transform 0.16s var(--ease-out), opacity 0.16s var(--ease-soft);
+}
+
+.icon-btn:hover svg {
+  transform: scale(1.07);
+}
+
+.icon-btn:active svg {
+  transform: scale(0.92);
+}
+
+.icon-btn.active svg {
+  animation: icon-pop 0.22s var(--ease-out);
+}
+
+@keyframes icon-pop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.12); }
+  100% { transform: none; }
+}
+
+.win-btn {
+  transition: background-color 0.14s var(--ease-soft), color 0.14s var(--ease-soft);
+}
+
+#address {
+  transition: background-color 0.16s var(--ease-soft), box-shadow 0.18s var(--ease-soft);
+}
+
+.badge {
+  transition: opacity 0.16s var(--ease-soft), transform 0.16s var(--ease-out);
+}
+
+.banner {
+  animation: banner-in 0.18s var(--ease-out);
+}
+
+@keyframes banner-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.panel:not([hidden]) {
+  animation: panel-in 0.16s var(--ease-out);
+  transform-origin: top center;
+}
+
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(-6px) scaleY(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.pill {
+  transition: transform 0.16s var(--ease-out), opacity 0.16s var(--ease-soft);
+}
+
+.pill:not([hidden]) {
+  animation: pill-pop 0.2s var(--ease-out);
+}
+
+@keyframes pill-pop {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* the chrome itself settles when the active tab changes */
+#chrome.switching {
+  animation: chrome-settle 0.18s var(--ease-out);
+}
+
+@keyframes chrome-settle {
+  0% { opacity: 0.94; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transform: none !important;
+  }
+}
+
+/* the settings switch: same rules, forced on */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transform: none !important;
+}

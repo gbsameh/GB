@@ -17,6 +17,7 @@ const debug = require('./debug');
 const updater = require('./updater');
 const tools = require('./tools');
 const store = require('./store');
+const downloadQueue = require('./download-queue');
 
 // The name drives the user-data folder (%APPDATA%\GB on Windows).
 app.setName(config.APP_NAME);
@@ -69,9 +70,13 @@ if (!gotLock) {
       floating.broadcastTheme(payload);
     });
 
-    const entry = await browserWindows.createBrowserWindow({ incognito: false });
+    // The app lock, when the user has set a password: the lock screen comes up
+    // instead of the browser, and every window stays hidden behind it.
+    const lockWindow = require('./lock-window');
+    const locked = lockWindow.start();
+    const entry = locked ? null : await browserWindows.createBrowserWindow({ incognito: false });
 
-    if (debug.enabled()) {
+    if (debug.enabled() && entry) {
       const shotBase = process.env.GB_SHOT;
       const targetUrl = process.env.GB_URL;
       setTimeout(async () => {
@@ -80,6 +85,234 @@ if (!gotLock) {
             const active = entry.tabs.active();
             if (active) entry.tabs.load(active, targetUrl);
             await new Promise((resolve) => setTimeout(resolve, 7000));
+          }
+          if (process.env.GB_LOCK_TEST) {
+            const lock = require('./lock');
+            const lockWindow = require('./lock-window');
+            const { BrowserWindow, powerMonitor } = require('electron');
+            const set = lock.setPassword('secret123', 1);
+            console.log('[lock] setPassword', JSON.stringify(set));
+            console.log('[lock] status', JSON.stringify(lock.status()));
+            lockWindow.start();
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            const lockWin = lockWindow.current();
+            console.log('[lock] lock window', !!lockWin, 'visible', lockWin ? lockWin.isVisible() : null);
+            console.log('[lock] browser windows visible', BrowserWindow.getAllWindows().filter((w) => w !== lockWin).map((w) => w.isVisible()));
+            console.log('[lock] system idle seconds', powerMonitor.getSystemIdleTime());
+            if (lockWin) {
+              const page = lockWin.webContents;
+              const screen = await page.executeJavaScript(
+                "(function(){ return { title: document.getElementById('title').textContent, subtitle: document.getElementById('subtitle').textContent, note: document.getElementById('note').textContent.slice(0, 80), reset: document.getElementById('reset').textContent.slice(0, 90), unlock: document.getElementById('unlock').textContent }; })()",
+                true
+              );
+              console.log('[lock] screen text', JSON.stringify(screen));
+              await debug.capture(page, shotBase + '-lock-screen.png');
+              await page.executeJavaScript("(function(){ document.getElementById('password').value = 'wrong-one'; document.getElementById('form').dispatchEvent(new Event('submit', { cancelable: true })); return true; })()", true);
+              await new Promise((resolve) => setTimeout(resolve, 1500));
+              const wrong = await page.executeJavaScript(
+                "(function(){ return { error: document.getElementById('error').textContent, hidden: document.getElementById('error').hidden, disabled: document.getElementById('unlock').disabled }; })()",
+                true
+              );
+              console.log('[lock] wrong password', JSON.stringify(wrong), 'failures', lock.status().failures);
+              await debug.capture(page, shotBase + '-lock-wrong.png');
+              const unlock = await page.executeJavaScript(
+                "(function(){ document.getElementById('password').value = 'secret123'; document.getElementById('form').dispatchEvent(new Event('submit', { cancelable: true })); return true; })()",
+                true
+              );
+              console.log('[lock] submitted correct password', unlock);
+              await new Promise((resolve) => setTimeout(resolve, 2500));
+            }
+            console.log('[lock] after unlock: lock window', !!lockWindow.current(), 'windows visible', BrowserWindow.getAllWindows().map((w) => ({ visible: w.isVisible(), title: w.getTitle() })));
+            // Idle re-lock: a fifth of a minute, so the 15s watch has something
+            // to catch without waiting a real minute.
+            lock.setIdle(0.2);
+            console.log('[lock] idle minutes now', lock.status().idleMinutes, 'system idle', powerMonitor.getSystemIdleTime());
+            lockWindow.startIdleWatch();
+            await new Promise((resolve) => setTimeout(resolve, 18000));
+            console.log('[lock] after idle watch: locked', lock.status().locked, 'lock window', !!lockWindow.current());
+            if (lockWindow.current()) await debug.capture(lockWindow.current().webContents, shotBase + '-lock-idle.png');
+            const second = lockWindow.current() ? await lockWindow.current().webContents.executeJavaScript("(function(){ document.getElementById('password').value = 'secret123'; document.getElementById('form').dispatchEvent(new Event('submit', { cancelable: true })); return true; })()", true) : null;
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            console.log('[lock] second unlock', second, 'locked', lock.status().locked, 'lock window', !!lockWindow.current());
+            const cleared = lock.disable('secret123');
+            console.log('[lock] disable', JSON.stringify(cleared));
+            const settingsWin = require('./settings-window').open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            if (settingsWin && !settingsWin.isDestroyed()) {
+              const info = await settingsWin.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-lock'); if (!s) return { present: false }; s.scrollIntoView({ block: 'start' }); return { present: true, title: s.querySelector('h2').textContent, rows: [].slice.call(s.querySelectorAll('.row-label > div:first-child')).map(function(n){ return n.textContent; }), note: s.querySelector('p.section-hint:last-of-type') ? s.querySelector('p.section-hint:last-of-type').textContent.slice(0, 60) : '' }; })()",
+                true
+              );
+              console.log('[lock] settings section', JSON.stringify(info));
+              await new Promise((resolve) => setTimeout(resolve, 800));
+              await debug.capture(settingsWin.webContents, shotBase + '-lock-settings.png');
+            }
+          }
+          if (process.env.GB_ASSIST_TEST) {
+            const assistant = require('./assistant');
+            const settings = require('./settings');
+            settings.set('assistant', {
+              endpoint: process.env.GB_ASSIST_ENDPOINT || 'http://127.0.0.1:8799/v1',
+              model: process.env.GB_ASSIST_MODEL || 'stub-model',
+              hidden: false,
+            });
+            const stored = assistant.setKey(process.env.GB_ASSIST_KEY || 'test-key-123');
+            const memory = stored && stored.ok ? null : assistant.setKeyInMemory(process.env.GB_ASSIST_KEY || 'test-key-123');
+            console.log('[assistant] status', JSON.stringify(assistant.status()), 'setKey', JSON.stringify(stored), 'memory', JSON.stringify(memory));
+            const tab = entry.tabs.active();
+            if (tab) entry.tabs.load(tab, 'file:///workspace/sameh-browser/test/article.html');
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+            const opened = entry.tabs.openPanel();
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            console.log('[assistant] openPanel', JSON.stringify(opened), 'panelWidth', entry.tabs.panelWidth, 'bounds', JSON.stringify(entry.tabs.panelView && entry.tabs.panelView.getBounds()));
+            const panel = entry.tabs.panelView.webContents;
+            const panelState = await panel.executeJavaScript(
+              "(function(){ return { title: document.getElementById('title').textContent, setupHidden: document.getElementById('setup').hidden, actionsHidden: document.getElementById('actions').hidden, summarize: document.getElementById('summarize').textContent, note: document.getElementById('note').textContent.slice(0, 60) }; })()",
+              true
+            );
+            console.log('[assistant] panel state', JSON.stringify(panelState));
+            await debug.capture(panel, shotBase + '-assistant-panel.png');
+            const clickResult = await panel.executeJavaScript(
+              "(function(){ document.getElementById('summarize').click(); return true; })()",
+              true
+            );
+            console.log('[assistant] clicked summarize', clickResult);
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            const answer = await panel.executeJavaScript(
+              "(function(){ return { label: document.getElementById('output-label').textContent, text: document.getElementById('answer').textContent.slice(0, 300), isError: document.getElementById('answer').classList.contains('error'), disabled: document.getElementById('summarize').disabled }; })()",
+              true
+            );
+            console.log('[assistant] answer', JSON.stringify(answer));
+            await debug.capture(panel, shotBase + '-assistant-answer.png');
+            await panel.executeJavaScript("(function(){ document.getElementById('question').value = 'What is this page about?'; document.getElementById('ask').click(); return true; })()", true);
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            const asked = await panel.executeJavaScript(
+              "(function(){ return { label: document.getElementById('output-label').textContent, text: document.getElementById('answer').textContent.slice(0, 200) }; })()",
+              true
+            );
+            console.log('[assistant] ask', JSON.stringify(asked));
+            await debug.capture(entry.win.webContents, shotBase + '-assistant-chrome.png');
+            const pageBounds = entry.tabs.active().view.getBounds();
+            console.log('[assistant] page bounds with panel', JSON.stringify(pageBounds));
+            entry.tabs.closePanel();
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            console.log('[assistant] closed panelWidth', entry.tabs.panelWidth, 'page bounds', JSON.stringify(entry.tabs.active().view.getBounds()));
+            const settingsWindow = require('./settings-window');
+            const win = settingsWindow.open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            if (win && !win.isDestroyed()) {
+              const sectionInfo = await win.webContents.executeJavaScript(
+                "(function(){ var s = document.getElementById('section-assistant'); if (!s) return { present: false }; s.scrollIntoView({ block: 'start' }); var rows = [].slice.call(s.querySelectorAll('.row-label > div:first-child')).map(function(n){ return n.textContent; }); return { present: true, title: s.querySelector('h2').textContent, rows: rows }; })()",
+                true
+              );
+              console.log('[assistant] settings section', JSON.stringify(sectionInfo));
+              await new Promise((resolve) => setTimeout(resolve, 900));
+              await debug.capture(win.webContents, shotBase + '-assistant-settings.png');
+            }
+          }
+          if (process.env.GB_READER_TEST) {
+            const tab = entry.tabs.active();
+            if (tab) entry.tabs.load(tab, 'file:///workspace/sameh-browser/test/article.html');
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+            const state = entry.tabs.state();
+            const info = state.tabs.find((item) => item.id === entry.tabs.activeId);
+            console.log('[reader] available', info && info.readerAvailable);
+            entry.tabs.active().webContents.send('reader:command', { action: 'toggle', settings: { fontSize: 20, width: 'normal', theme: 'light' } });
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            const open = await entry.tabs.active().webContents.executeJavaScript(
+              "(function(){ const r = document.getElementById('gb-reader-root'); return r ? { present: true, title: r.querySelector('h1').textContent, paragraphs: r.querySelectorAll('p').length, img: !!r.querySelector('img'), url: r.querySelector('div span') ? '' : '' } : { present: false }; })()",
+              true
+            );
+            console.log('[reader] overlay', JSON.stringify(open));
+            await debug.capture(entry.tabs.active().webContents, shotBase + '-reader.png');
+            entry.tabs.active().webContents.send('reader:command', { action: 'close' });
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            const closed = await entry.tabs.active().webContents.executeJavaScript("!document.getElementById('gb-reader-root')", true);
+            console.log('[reader] closed cleanly', closed);
+          }
+          if (process.env.GB_SPLIT_TEST) {
+            const first = entry.tabs.active();
+            if (first) entry.tabs.load(first, 'https://example.com');
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+            const second = entry.tabs.create({ url: 'gb://start/', activate: false });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const result = entry.tabs.setSplit(second.id);
+            entry.tabs.setSplitRatio(0.62);
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            const a = entry.tabs.tabs.get(entry.tabs.activeId);
+            const b = entry.tabs.tabs.get(entry.tabs.splitId);
+            console.log('[split] setSplit', JSON.stringify(result), 'splitId', entry.tabs.splitId, 'ratio', entry.tabs.splitRatio);
+            console.log('[split] bounds', JSON.stringify({ left: a && a.view.getBounds(), right: b && b.view.getBounds(), divider: entry.tabs.splitView && entry.tabs.splitView.getBounds() }));
+            await debug.capture(entry.win.webContents, shotBase + '-split-chrome.png');
+            if (a && a.webContents) await debug.capture(a.webContents, shotBase + '-split-left.png');
+            if (b && b.webContents) await debug.capture(b.webContents, shotBase + '-split-right.png');
+            if (entry.tabs.splitView) {
+              await debug.capture(entry.tabs.splitView.webContents, shotBase + '-split-divider.png');
+              await entry.tabs.splitView.webContents.executeJavaScript(
+                "(function(){ const g = document.getElementById('gutter'); g.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, screenX: 794 })); window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, screenX: 900 })); window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); return true; })()",
+                true
+              );
+              await new Promise((resolve) => setTimeout(resolve, 700));
+              console.log('[split] after drag ratio', entry.tabs.splitRatio, JSON.stringify(entry.tabs.tabs.get(entry.tabs.splitId).view.getBounds()));
+            }
+            entry.tabs.clearSplit();
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const after = entry.tabs.tabs.get(entry.tabs.activeId);
+            console.log('[split] after close', JSON.stringify({ splitId: entry.tabs.splitId, active: after && after.view.getBounds() }));
+          }
+          if (process.env.GB_SHOTS_TEST) {
+            store.addBookmark({ url: 'https://github.com/gbsameh/GB', title: 'GB on GitHub' });
+            store.addBookmark({ url: 'https://news.ycombinator.com', title: 'Hacker News' });
+            store.addBookmark({ url: 'https://developer.mozilla.org', title: 'MDN Web Docs' });
+            store.historyAdd({ url: 'https://example.com', title: 'Example Domain' });
+            store.historyAdd({ url: 'https://www.wikipedia.org', title: 'Wikipedia' });
+            downloadQueue.add({
+              url: 'http://127.0.0.1:8765/test/site/clip.mp4',
+              quality: 'best',
+              title: 'clip.mp4',
+              sourcePage: 'http://127.0.0.1:8765/test/site/',
+            });
+            await new Promise((resolve) => setTimeout(resolve, 7000));
+
+            const shot = async (tab, name) => {
+              await debug.capture(entry.win.webContents, shotBase + '-' + name + '-chrome.png');
+              if (tab && tab.webContents) await debug.capture(tab.webContents, shotBase + '-' + name + '-page.png');
+            };
+
+            const startTab = entry.tabs.create({ url: 'gb://start/', activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            await shot(startTab, '1start');
+
+            const pageTab = entry.tabs.create({ url: 'https://example.com', activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 7000));
+            await shot(pageTab, '2page');
+
+            const dlTab = entry.tabs.create({ url: 'gb://downloads/', activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            await shot(dlTab, '3downloads');
+            console.log('[shots] queue', JSON.stringify(downloadQueue.state().items.map((i) => ({ t: i.title, s: i.status }))));
+
+            require('./settings-window').open(entry);
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            const settingsWin = require('./settings-window').current();
+            if (settingsWin) {
+              settingsWin.setSize(1280, 840);
+              await new Promise((resolve) => setTimeout(resolve, 1200));
+              debug.attach(settingsWin.webContents, 'settings');
+              await debug.capture(settingsWin.webContents, shotBase + '-4settings.png');
+            } else {
+              console.log('[shots] settings window missing');
+            }
+            console.log('[shots] done');
+          }
+          if (process.env.GB_QUEUE_TEST) {
+            downloadQueue.add({ url: 'http://127.0.0.1:8765/test/site/clip.mp4', quality: 'best', title: 'clip.mp4', sourcePage: 'http://127.0.0.1:8765/test/site/' });
+            downloadQueue.add({ url: 'http://127.0.0.1:8765/test/site/clip.mp4?second=1', quality: '720', title: 'second item', sourcePage: 'http://127.0.0.1:8765/test/site/' });
+            const page = entry.tabs.create({ url: 'gb://downloads/', activate: true });
+            await new Promise((resolve) => setTimeout(resolve, 9000));
+            const snapshot = downloadQueue.state();
+            console.log('[queue]', JSON.stringify({ active: snapshot.active, finished: snapshot.finished, failed: snapshot.failed, queued: snapshot.queued, items: snapshot.items.map((i) => ({ title: i.title, status: i.status, percent: i.percent })) }));
+            if (page && page.webContents) await debug.capture(page.webContents, shotBase + '-downloads.png');
           }
           if (process.env.GB_TRANSLATE_TEST) {
             const tab = entry.tabs.active();
@@ -192,6 +425,12 @@ if (!gotLock) {
 
     require('./vault').prime().catch(() => {});
 
+    // Download queue: one broadcast channel for the panel and the manager page.
+    downloadQueue.onChange((snapshot) => {
+      browserWindows.broadcast('queue:state', snapshot);
+      browserWindows.broadcastToTabs('queue:state', snapshot);
+    });
+
     // Updates: quiet check after launch, then on a long interval. Silent in a
     // source run, and it never restarts on its own.
     try {
@@ -228,6 +467,7 @@ if (!gotLock) {
     try {
       const settingsModule = require('./settings');
       if (settingsModule.get('clearHistoryOnExit') === true) store.historyClear();
+      downloadQueue.flush();
       store.flush();
     } catch (err) {
       /* a failed write must never block quitting */

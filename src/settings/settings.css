@@ -201,7 +201,7 @@ button, input, select { font: inherit; color: inherit; }
 
 .segmented button.selected { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
 
-select, input[type=text] {
+select, input[type=text], input[type=password], input[type=number] {
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--border);
@@ -279,3 +279,47 @@ select, input[type=text] {
   word-break: break-all;
 }
 .vault-actions { display: flex; gap: 6px; }
+
+/* ---------- motion (settings) ---------- */
+html.booting .section {
+  animation: section-in 0.2s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes section-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.nav-item,
+.btn,
+.segmented button {
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.btn:hover,
+.segmented button:hover {
+  transform: translateY(-1px);
+}
+
+.btn:active,
+.segmented button:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transform: none !important;
+  }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transform: none !important;
+}

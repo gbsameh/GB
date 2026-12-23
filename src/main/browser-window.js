@@ -93,6 +93,21 @@ function handleShortcut(entry, action) {
     case 'close-tab':
       tabs.closeActive();
       break;
+    case 'zoom-in':
+      tabs.zoom(0.5);
+      break;
+    case 'zoom-out':
+      tabs.zoom(-0.5);
+      break;
+    case 'zoom-reset':
+      tabs.zoom(0);
+      break;
+    case 'split-toggle':
+      tabs.toggleSplit();
+      break;
+    case 'lock-now':
+      require('./lock-window').lockNow();
+      break;
     case 'new-private':
       createBrowserWindow({ incognito: true });
       break;
@@ -260,6 +275,25 @@ function broadcast(channel, payload) {
   }
 }
 
+// Some channels belong to pages, not to the chrome: internal pages such as
+// gb://downloads/ live in a tab, so they need their own delivery.
+function broadcastToTabs(channel, payload) {
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    for (const tab of entry.tabs.tabs.values()) {
+      const wc = tab.webContents;
+      if (!wc || wc.isDestroyed() || tab.sleeping) continue;
+      const url = String(tab.url || '');
+      if (!url.startsWith('gb://')) continue;
+      try {
+        wc.send(channel, payload);
+      } catch (err) {
+        /* the page may be gone */
+      }
+    }
+  }
+}
+
 function broadcastTheme() {
   const payload = themes.payload();
   for (const entry of windows.values()) {
@@ -314,6 +348,7 @@ module.exports = {
   windows,
   createBrowserWindow,
   broadcast,
+  broadcastToTabs,
   broadcastTheme,
   broadcastLanguage,
   broadcastAdblock,

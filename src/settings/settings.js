@@ -28,6 +28,9 @@ const S = {
   perf: {},
   dataOptions: { cookies: true, cache: true, siteSettings: false, downloadsList: false, range: 'all' },
   query: '',
+  assistant: {},
+  lock: {},
+  lockFile: '',
 };
 
 function t(key, vars) {
@@ -211,6 +214,13 @@ function buildAppearance() {
     )
   );
 
+  const motion = toggleButton(
+    S.settings.reduceMotion ? t('settings.on') : t('settings.off'),
+    !!S.settings.reduceMotion,
+    () => save('reduceMotion', !S.settings.reduceMotion)
+  );
+  node.appendChild(row('settings.reduceMotion', t('settings.reduceMotionHint'), motion, 'motion animation transitions'));
+
   return node;
 }
 
@@ -371,6 +381,47 @@ function buildData() {
   return node;
 }
 
+function buildReader() {
+  const node = section('reader', 'reader.sectionTitle', 'reader.sectionHint');
+  const current = S.settings.reader || {};
+
+  const size = segmented(
+    [
+      { value: 16, label: 'A' },
+      { value: 19, label: 'A' },
+      { value: 22, label: 'A' },
+      { value: 26, label: 'A' },
+    ],
+    Number(current.fontSize) || 19,
+    (value) => save('reader.fontSize', value)
+  );
+  node.appendChild(row('reader.fontSize', '', size, 'reader font size text'));
+
+  const width = segmented(
+    [
+      { value: 'narrow', label: t('reader.narrow') },
+      { value: 'normal', label: t('reader.normal') },
+      { value: 'wide', label: t('reader.wide') },
+    ],
+    current.width || 'normal',
+    (value) => save('reader.width', value)
+  );
+  node.appendChild(row('reader.width', '', width, 'reader column width measure'));
+
+  const theme = segmented(
+    [
+      { value: 'auto', label: t('reader.themeAuto') },
+      { value: 'light', label: t('reader.themeLight') },
+      { value: 'dark', label: t('reader.themeDark') },
+    ],
+    current.theme || 'auto',
+    (value) => save('reader.theme', value)
+  );
+  node.appendChild(row('reader.theme', t('reader.themeHint'), theme, 'reader light dark theme'));
+
+  return node;
+}
+
 function buildTranslate() {
   const node = section('translate', 'translate.sectionTitle', 'translate.sectionHint');
   const current = S.settings.translate || {};
@@ -418,6 +469,180 @@ function buildTranslate() {
   node.appendChild(row('translate.target', '', target, 'translation language target'));
 
   return node;
+}
+
+function buildLock() {
+  const node = section('lock', 'lock.sectionTitle', 'lock.sectionHint');
+  const status = S.lock || {};
+
+  if (!status.hasPassword) {
+    const password = document.createElement('input');
+    password.type = 'password';
+    password.className = 'text-input';
+    password.placeholder = t('lock.newPassword');
+    password.addEventListener('change', () => {
+      const value = password.value;
+      if (value.length < 6) {
+        showStatus(t('lock.tooShort'));
+        return;
+      }
+      password.value = '';
+      enableLock(value);
+    });
+    node.appendChild(row('lock.setPassword', t('lock.setPasswordHint'), password, 'app lock password set'));
+
+    const confirm = document.createElement('input');
+    confirm.type = 'password';
+    confirm.className = 'text-input';
+    confirm.placeholder = t('lock.repeat');
+    confirm.addEventListener('change', () => {
+      const value = confirm.value;
+      confirm.value = '';
+      if (value.length < 6) return;
+      enableLock(value);
+    });
+    node.appendChild(row('lock.repeat', t('lock.repeatHint'), confirm, 'app lock password repeat'));
+  } else {
+    const on = toggleButton(t('lock.enabled'), true, () => {});
+    on.disabled = true;
+    node.appendChild(row('lock.state', t('lock.enabledHint'), on, 'app lock on enabled'));
+
+    const lockNow = button(t('lock.lockNow'), async () => {
+      await window.gbSettings.lockNow();
+      window.gbSettings.close();
+    });
+    node.appendChild(row('lock.lockNowLabel', t('lock.lockNowHint'), lockNow, 'app lock now immediate'));
+
+    const idle = segmented(
+      [
+        { value: 0, label: t('lock.off') },
+        { value: 1, label: '1' },
+        { value: 5, label: '5' },
+        { value: 15, label: '15' },
+        { value: 30, label: '30' },
+        { value: 60, label: '60' },
+      ],
+      Number(status.idleMinutes) || 5,
+      (value) => setLockIdle(value)
+    );
+    node.appendChild(row('lock.idle', t('lock.idleHint'), idle, 'app lock idle minutes relock'));
+
+    const password = document.createElement('input');
+    password.type = 'password';
+    password.className = 'text-input';
+    password.placeholder = t('lock.currentPassword');
+    password.addEventListener('change', () => {
+      const value = password.value;
+      password.value = '';
+      if (value) disableLock(value);
+    });
+    node.appendChild(row('lock.disable', t('lock.disableHint'), password, 'app lock turn off remove'));
+  }
+
+  const note = document.createElement('p');
+  note.className = 'section-hint';
+  note.textContent = t('lock.resetNote', { file: S.lockFile || 'lock.json' });
+  node.appendChild(note);
+  return node;
+}
+
+async function refreshLock() {
+  try {
+    const result = await window.gbSettings.lockStatus();
+    if (result && result.lock) S.lock = result.lock;
+  } catch (err) {
+    S.lock = {};
+  }
+}
+
+async function enableLock(password) {
+  const result = await window.gbSettings.lockEnable(password, (S.lock && S.lock.idleMinutes) || 5);
+  if (result && result.ok) showStatus(t('lock.enabledToast'));
+  else showStatus(t(result && result.error === 'too-short' ? 'lock.tooShort' : 'lock.failed'));
+  await refreshLock();
+  render();
+}
+
+async function setLockIdle(minutes) {
+  await window.gbSettings.lockSetIdle(Number(minutes));
+  await refreshLock();
+  render();
+}
+
+async function disableLock(password) {
+  const result = await window.gbSettings.lockDisable(password);
+  if (result && result.ok) showStatus(t('lock.disabledToast'));
+  else showStatus(t('lock.wrong'));
+  await refreshLock();
+  render();
+}
+
+function buildAssistant() {
+  const node = section('assistant', 'assistant.sectionTitle', 'assistant.sectionHint');
+  const current = S.settings.assistant || {};
+  const status = S.assistant || {};
+
+  const endpoint = document.createElement('input');
+  endpoint.type = 'text';
+  endpoint.className = 'text-input';
+  endpoint.placeholder = 'https://api.openai.com/v1';
+  endpoint.value = current.endpoint || '';
+  endpoint.addEventListener('change', () => saveAssistant({ endpoint: endpoint.value.trim() }));
+  node.appendChild(row('assistant.endpoint', t('assistant.endpointHint'), endpoint, 'assistant endpoint url api'));
+
+  const model = document.createElement('input');
+  model.type = 'text';
+  model.className = 'text-input';
+  model.placeholder = 'gpt-4o-mini';
+  model.value = current.model || '';
+  model.addEventListener('change', () => saveAssistant({ model: model.value.trim() }));
+  node.appendChild(row('assistant.model', t('assistant.modelHint'), model, 'assistant model name'));
+
+  const key = document.createElement('input');
+  key.type = 'password';
+  key.className = 'text-input';
+  key.placeholder = status.hasKey ? t('assistant.keySaved') : t('assistant.keyPlaceholder');
+  key.value = '';
+  key.disabled = status.encryptionAvailable === false;
+  key.addEventListener('change', () => {
+    const value = key.value.trim();
+    if (!value) return;
+    key.value = '';
+    saveAssistant({ key: value });
+  });
+  node.appendChild(
+    row(
+      'assistant.key',
+      status.encryptionAvailable === false ? t('assistant.noEncryption') : t('assistant.keyHint'),
+      key,
+      'assistant api key token secret'
+    )
+  );
+
+  const clear = button(t('assistant.clearKey'), () => saveAssistant({ key: '' }));
+  node.appendChild(row('assistant.clearKeyLabel', t('assistant.clearKeyHint'), clear, 'assistant remove key forget'));
+
+  const hidden = toggleButton(
+    current.hidden === true ? t('settings.on') : t('settings.off'),
+    current.hidden === true,
+    () => saveAssistant({ hidden: current.hidden !== true })
+  );
+  node.appendChild(row('assistant.hidden', t('assistant.hiddenHint'), hidden, 'assistant hide title page'));
+
+  return node;
+}
+
+async function saveAssistant(patch) {
+  const result = await window.gbSettings.assistantConfig(patch);
+  if (result && result.assistant) S.assistant = result.assistant;
+  if (result && result.key && result.key.ok === false) {
+    showStatus(t(result.key.error === 'no-encryption' ? 'assistant.noEncryption' : 'assistant.keyFailed'));
+  } else {
+    showStatus(t('assistant.saved'));
+  }
+  const loaded = await window.gbSettings.load();
+  if (loaded && loaded.settings) S.settings = loaded.settings;
+  render();
 }
 
 function buildPasswords() {
@@ -597,6 +822,19 @@ function buildDownloads() {
   control.appendChild(list);
   listRow.append(label, control);
   node.appendChild(listRow);
+  const parallel = document.createElement('input');
+  parallel.type = 'number';
+  parallel.min = '1';
+  parallel.max = '5';
+  parallel.className = 'text-input';
+  parallel.value = String((S.settings.downloads && S.settings.downloads.concurrency) || 2);
+  parallel.addEventListener('change', () => {
+    const value = Math.max(1, Math.min(5, Number(parallel.value) || 2));
+    parallel.value = String(value);
+    save('downloads.concurrency', value);
+  });
+  node.appendChild(row('settings.downloadsParallel', t('settings.downloadsParallelHint'), parallel, 'downloads queue parallel'));
+
   return node;
 }
 
@@ -795,6 +1033,9 @@ const SECTIONS = [
   ['shields', 'shieldOn', 'settings.section.shields', () => buildShields()],
   ['data', 'trash', 'settings.section.data', () => buildData()],
   ['translate', 'translate', 'translate.sectionTitle', () => buildTranslate()],
+  ['reader', 'reader', 'reader.sectionTitle', () => buildReader()],
+  ['assistant', 'sparkle', 'assistant.sectionTitle', () => buildAssistant()],
+  ['lock', 'shieldOn', 'lock.sectionTitle', () => buildLock()],
   ['passwords', 'shieldOn', 'settings.section.passwords', () => buildPasswords()],
   ['downloads', 'downloads', 'settings.section.downloads', () => buildDownloads()],
   ['tools', 'play', 'settings.section.tools', () => buildTools()],
@@ -938,7 +1179,18 @@ async function boot() {
 
   document.documentElement.lang = S.lang;
   document.documentElement.dir = S.dir;
+  document.documentElement.classList.toggle('reduce-motion', !!S.settings.reduceMotion);
+  document.documentElement.classList.add('booting');
+  setTimeout(() => document.documentElement.classList.remove('booting'), 600);
   applyTheme(S.theme);
+  try {
+    const assistantStatus = await window.gbSettings.assistantStatus();
+    if (assistantStatus && assistantStatus.assistant) S.assistant = assistantStatus.assistant;
+  } catch (err) {
+    S.assistant = {};
+  }
+  await refreshLock();
+  if (data.lockFile) S.lockFile = data.lockFile;
   wire();
   render();
 }

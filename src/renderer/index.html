@@ -40,6 +40,7 @@
 
         <div id="address-wrap">
           <span id="site-badge" class="badge" hidden></span>
+          <button id="reader-toggle" class="icon-btn" data-icon="reader" data-i18n-title="reader.label" aria-label="reader mode" hidden></button>
           <button id="bookmark-star" class="icon-btn star-btn" data-icon="star" aria-label="bookmark"></button>
           <input
             id="address"
@@ -64,12 +65,14 @@
           <button id="media-download" data-icon="download" class="icon-btn" data-i18n-title="downloads.bestOnPage" aria-label="download best video">
           </button>
           <button id="images-toggle" class="icon-btn" data-icon="image" data-i18n-title="images.saveAll" aria-label="save images"></button>
+          <button id="split-toggle" class="icon-btn" data-icon="tabs" data-i18n-title="split.label" aria-label="split view"></button>
           <button id="translate-toggle" class="icon-btn" data-icon="translate" data-i18n-title="translate.label" aria-label="translate"></button>
           <button id="lang-toggle" class="icon-btn" data-icon="globe" data-i18n-title="lang.label" aria-label="language"></button>
           <span class="icon-slot">
             <button id="downloads-toggle" data-icon="downloads" class="icon-btn" data-i18n-title="downloads.title" aria-label="downloads"></button>
             <span id="download-count" class="pill" hidden></span>
           </span>
+          <button id="assistant-toggle" class="icon-btn" data-icon="sparkle" data-i18n-title="assistant.label" aria-label="assistant"></button>
           <button id="settings-toggle" data-icon="settings" class="icon-btn" data-i18n-title="settings.title" aria-label="settings">
           </button>
         </div>
@@ -99,6 +102,7 @@
           <div id="quality-options" class="segmented"></div>
           <button id="start-download" class="btn primary" data-i18n="downloads.start"></button>
           <button id="open-folder" class="btn" data-i18n="downloads.openFolder"></button>
+          <button id="open-manager" class="btn" data-i18n="downloadsPage.openManager"></button>
         </div>
         <div class="panel-row">
           <span id="downloads-hint" class="hint"></span>

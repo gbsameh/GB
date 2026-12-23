@@ -181,6 +181,7 @@ function start(options, onEvent) {
   const target = path.join(downloadsDir(), '%(title).120B [%(id)s].%(ext)s');
   const args = [
     '--no-playlist',
+    '--continue',
     '--newline',
     '--no-warnings',
     '--no-mtime',
@@ -255,6 +256,11 @@ function start(options, onEvent) {
     if (extracting) {
       job.destination = extracting[1].trim();
       emit({ type: 'progress', jobId, phase: 'convert', percent: 95 });
+      return;
+    }
+    // yt-dlp prints the final file path on its own line (after_move:filepath).
+    if ((line.startsWith('/') || /^[A-Za-z]:\\/.test(line)) && fs.existsSync(line.trim())) {
+      job.destination = line.trim();
       return;
     }
     if (/^\[download\]\s+100%/.test(line)) {

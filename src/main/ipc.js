@@ -2,7 +2,7 @@
 
 // Every channel the preload is allowed to reach, and nothing else.
 
-const { app, ipcMain, BrowserWindow, Menu, dialog, shell, session } = require('electron');
+const { app, ipcMain, BrowserWindow, Menu, dialog, shell, session, clipboard } = require('electron');
 const path = require('path');
 
 const config = require('./config');
@@ -24,6 +24,48 @@ const tools = require('./tools');
 const store = require('./store');
 const vault = require('./vault');
 const translate = require('./translate');
+const downloadQueue = require('./download-queue');
+const assistant = require('./assistant');
+const lock = require('./lock');
+
+// Reader defaults, overridable from settings.
+function readerSettings() {
+  const stored = settings.get('reader') || {};
+  return {
+    fontSize: Number(stored.fontSize) || 19,
+    width: stored.width === 'narrow' || stored.width === 'wide' ? stored.width : 'normal',
+    theme: stored.theme === 'light' || stored.theme === 'dark' ? stored.theme : 'auto',
+  };
+}
+
+// Reads the page the panel is talking about. Nothing leaves the machine until
+// the user presses a button in the panel; this only gathers the text.
+async function readActivePage(entry) {
+  const tab = entry.tabs.active();
+  if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { url: '', title: '', text: '' };
+  let text = '';
+  try {
+    text = await tab.webContents.executeJavaScript('document.body ? document.body.innerText : ""', true);
+  } catch (err) {
+    text = '';
+  }
+  return { url: tab.url || '', title: tab.title || '', text: String(text || '').slice(0, 20000) };
+}
+
+async function readActiveSelection(entry) {
+  const tab = entry.tabs.active();
+  if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return '';
+  try {
+    const text = await tab.webContents.executeJavaScript('window.getSelection ? String(window.getSelection()) : ""', true);
+    return String(text || '').trim().slice(0, 4000);
+  } catch (err) {
+    return '';
+  }
+}
+
+function lockStatus() {
+  return lock.status();
+}
 
 let pendingLogin = null;
 
@@ -54,6 +96,7 @@ function bootstrapFor(entry) {
     dir: lang === 'ar' ? 'rtl' : 'ltr',
     strings: i18n.stringsFor(lang),
     incognito: entry.incognito,
+    reduceMotion: settings.get('reduceMotion') === true,
     tor: entry.tor,
     theme: themes.payload(),
     tabs: state,
@@ -182,10 +225,21 @@ function startDownloadFor(entry, quality, explicitUrl) {
     return blocked;
   }
   const source = explicitUrl ? { url: explicitUrl, source: 'page' } : chooseSource(entry);
-  const emit = (data) => browserWindows.send(entry, 'downloads:event', data);
-  const result = downloads.start({ url: source.url, quality }, emit);
-  if (!result.ok) notifyDownloadError(entry, result);
-  return Object.assign({ source: source.source, url: source.url }, result);
+  // Everything goes through the queue now, so the toolbar panel and the
+  // download manager page show the same items.
+  const tab = entry.tabs.active();
+  const queued = downloadQueue.add({
+    url: source.url,
+    quality,
+    title: source.url,
+    sourcePage: tab ? tab.url : '',
+  });
+  if (!queued.ok) {
+    const failure = { ok: false, code: queued.error || 'QUEUE_FAILED', message: i18n.t('downloads.noUrl') };
+    notifyDownloadError(entry, failure);
+    return Object.assign({ source: source.source, url: source.url }, failure);
+  }
+  return { ok: true, source: source.source, url: source.url, id: queued.id, queued: true };
 }
 
 function registerTabs() {
@@ -479,6 +533,277 @@ function registerAdblock() {
     return { ok: true };
   });
 
+  handle('queue:state', () => ({ ok: true, queue: downloadQueue.state() }));
+
+  handle('queue:add', (event, payload) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    const result = downloadQueue.add({
+      url: payload && payload.url,
+      quality: payload && payload.quality,
+      title: payload && payload.title,
+      sourcePage: (payload && payload.sourcePage) || (tab ? tab.url : ''),
+    });
+    return result;
+  });
+
+  handle('queue:action', (event, payload) => {
+    const op = String((payload && payload.op) || '');
+    const id = payload && payload.id;
+    if (op === 'pause') return downloadQueue.pause(id);
+    if (op === 'resume') return downloadQueue.resume(id);
+    if (op === 'cancel') return downloadQueue.cancel(id);
+    if (op === 'retry') return downloadQueue.retry(id);
+    if (op === 'remove') return downloadQueue.remove(id);
+    if (op === 'reorder') return downloadQueue.reorder(id, payload.index);
+    if (op === 'clear-completed') return downloadQueue.clearCompleted();
+    if (op === 'resume-interrupted') return downloadQueue.resumeInterrupted();
+    return { ok: false, error: 'unknown-op' };
+  });
+
+  handle('queue:open', (event, payload) => {
+    const file = payload && payload.path;
+    if (!file) return { ok: false };
+    shell.openPath(file).catch(() => {});
+    return { ok: true };
+  });
+
+  handle('queue:show', (event, payload) => {
+    const file = payload && payload.path;
+    if (!file) return { ok: false };
+    shell.showItemInFolder(file);
+    return { ok: true };
+  });
+
+  handle('queue:copy', (event, payload) => {
+    const text = String((payload && payload.text) || '');
+    if (!text) return { ok: false };
+    clipboard.writeText(text);
+    return { ok: true };
+  });
+
+  handle('split:toggle', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.toggleSplit();
+  });
+
+  handle('split:close', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.clearSplit();
+  });
+
+  handle('split:ratio', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.setSplitRatio(payload && payload.ratio);
+  });
+
+  handle('split:detach', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tab = entry.tabs.tabs.get(Number(payload && payload.id));
+    if (!tab) return { ok: false };
+    entry.tabs.clearSplit();
+    entry.tabs.close(tab.id);
+    const created = browserWindows.createBrowserWindow({ incognito: entry.incognito });
+    return Promise.resolve(created).then((next) => {
+      if (next && tab.url) next.tabs.load(next.tabs.active(), tab.url);
+      return { ok: !!next };
+    });
+  });
+
+  handle('split:menu', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tabs = entry.tabs.state().tabs.filter((tab) => tab.id !== entry.tabs.activeId);
+    const template = [];
+    if (entry.tabs.splitId) {
+      template.push({ label: i18n.t('split.close'), click: () => entry.tabs.clearSplit() });
+      template.push({ type: 'separator' });
+    }
+    if (!tabs.length) {
+      template.push({ label: i18n.t('split.needsTwo'), enabled: false });
+    }
+    for (const tab of tabs) {
+      template.push({
+        label: (tab.title || tab.url || '').slice(0, 60),
+        type: entry.tabs.splitId === tab.id ? 'radio' : 'normal',
+        checked: entry.tabs.splitId === tab.id,
+        click: () => entry.tabs.setSplit(tab.id),
+      });
+    }
+    if (entry.tabs.splitId) {
+      template.push({ type: 'separator' });
+      template.push({
+        label: i18n.t('split.detachThis'),
+        click: () => {
+          const tab = entry.tabs.active();
+          const url = tab ? tab.url : '';
+          const id = tab ? tab.id : null;
+          entry.tabs.clearSplit();
+          if (id != null) entry.tabs.close(id);
+          Promise.resolve(browserWindows.createBrowserWindow({ incognito: entry.incognito })).then((next) => {
+            if (next && url) next.tabs.load(next.tabs.active(), url);
+          });
+        },
+      });
+      template.push({
+        label: i18n.t('split.detachOther'),
+        click: () => {
+          const id = entry.tabs.splitId;
+          const tab = entry.tabs.tabs.get(id);
+          const url = tab ? tab.url : '';
+          entry.tabs.clearSplit();
+          entry.tabs.close(id);
+          Promise.resolve(browserWindows.createBrowserWindow({ incognito: entry.incognito })).then((next) => {
+            if (next && url) next.tabs.load(next.tabs.active(), url);
+          });
+        },
+      });
+    }
+    Menu.buildFromTemplate(template).popup({ window: entry.win });
+    return { ok: true };
+  });
+
+  handle('reader:state', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const senderId = event.sender.id;
+    for (const tab of entry.tabs.tabs.values()) {
+      if (tab.webContents && tab.webContents.id === senderId) {
+        tab.readerAvailable = !!(payload && payload.available);
+        tab.readerOpen = !!(payload && payload.open);
+        break;
+      }
+    }
+    browserWindows.broadcast('tabs:state', entry.tabs.state());
+    return { ok: true };
+  });
+
+  handle('reader:toggle', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tab = entry.tabs.active();
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false };
+    tab.webContents.send('reader:command', { action: 'toggle', settings: readerSettings() });
+    return { ok: true };
+  });
+
+  // --- app lock -----------------------------------------------------------
+  handle('lock:boot', () => {
+    const lockWindow = require('./lock-window');
+    return Object.assign({ ok: true }, lockWindow.bootPayload());
+  });
+
+  handle('lock:unlock', (event, payload) => {
+    const lock = require('./lock');
+    const lockWindow = require('./lock-window');
+    const result = lock.verify(payload && payload.password);
+    if (result.ok) {
+      lockWindow.unlockSucceeded();
+      return { ok: true };
+    }
+    return { ok: false, error: result.error || 'wrong-password', retryInMs: result.retryInMs || 0 };
+  });
+
+  handle('lock:status', () => ({ ok: true, lock: lockStatus() }));
+
+  handle('lock:enable', (event, payload) => {
+    const result = lock.setPassword(payload && payload.password, payload && payload.idleMinutes);
+    if (!result.ok) return result;
+    const lockWindow = require('./lock-window');
+    lockWindow.startIdleWatch();
+    browserWindows.broadcast('lock:state', lockStatus());
+    return result;
+  });
+
+  handle('lock:set-idle', (event, payload) => {
+    const result = lock.setIdle(payload && payload.minutes);
+    const lockWindow = require('./lock-window');
+    lockWindow.startIdleWatch();
+    browserWindows.broadcast('lock:state', lockStatus());
+    return result;
+  });
+
+  handle('lock:disable', (event, payload) => {
+    const result = lock.disable(payload && payload.password);
+    if (result.ok) {
+      const lockWindow = require('./lock-window');
+      lockWindow.stopIdleWatch();
+      browserWindows.broadcast('lock:state', lockStatus());
+    }
+    return result;
+  });
+
+  handle('lock:now', () => {
+    const lockWindow = require('./lock-window');
+    const result = lockWindow.lockNow();
+    return result;
+  });
+
+  handle('assistant:status', () => ({ ok: true, assistant: assistant.status() }));
+
+  handle('assistant:toggle', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.togglePanel();
+  });
+
+  handle('assistant:close', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.closePanel();
+  });
+
+  handle('assistant:open-settings', (event) => {
+    const entry = entryOf(event);
+    if (entry) settingsWindow.open(entry);
+    return { ok: !!entry };
+  });
+
+  handle('assistant:config', (event, payload) => {
+    const stored = settings.get('assistant') || {};
+    const next = Object.assign({}, stored);
+    if (payload && typeof payload.endpoint === 'string') next.endpoint = payload.endpoint.trim();
+    if (payload && typeof payload.model === 'string') next.model = payload.model.trim();
+    if (payload && typeof payload.hidden === 'boolean') next.hidden = payload.hidden;
+    settings.set('assistant', next);
+    let keyResult = null;
+    if (payload && typeof payload.key === 'string') keyResult = assistant.setKey(payload.key);
+    return { ok: true, assistant: assistant.status(), key: keyResult };
+  });
+
+  handle('assistant:summarize', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    const page = await readActivePage(entry);
+    return assistant.summarize(page);
+  });
+
+  handle('assistant:ask', async (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    const page = await readActivePage(entry);
+    return assistant.ask(page, payload && payload.question);
+  });
+
+  handle('assistant:selection', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    const text = await readActiveSelection(entry);
+    return { ok: !!text, text };
+  });
+
+  handle('assistant:translate', async (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    const text = await readActiveSelection(entry);
+    if (!text) return { ok: false, error: 'no-text' };
+    return assistant.translateText(text);
+  });
+
   handle('tools:state', () => ({ ok: true, tools: tools.status() }));
 
   handle('tools:retry', (event, payload) => {
@@ -527,6 +852,13 @@ function registerDownloads() {
     const entry = entryOf(event);
     if (!entry) return { ok: false, error: 'no-window' };
     return startDownloadFor(entry, payload.quality, payload.url ? String(payload.url) : '');
+  });
+
+  handle('downloads:manager', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    entry.tabs.create({ url: 'gb://downloads/', activate: true });
+    return { ok: true };
   });
 
   handle('downloads:cancel', (event, payload) => ({
@@ -703,6 +1035,8 @@ function settingsPayload() {
     torStatus: Object.assign({ enabled: settings.get('tor.enabled') === true }, tor.status()),
     voiceNote: voiceNote.status(),
     perf: perfStats(),
+    lockFile: lock.file(),
+    lock: lock.status(),
     licenses: LICENSES,
   };
 }

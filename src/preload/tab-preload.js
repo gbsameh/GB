@@ -28,6 +28,23 @@ if (location.protocol === 'gb:') {
     call: (channel, payload) =>
       CHANNELS.has(channel) ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('blocked')),
   });
+
+  const DOWNLOAD_CHANNELS = new Set([
+    'queue:state',
+    'queue:add',
+    'queue:action',
+    'queue:open',
+    'queue:show',
+    'queue:copy',
+  ]);
+  contextBridge.exposeInMainWorld('gbDownloads', {
+    call: (channel, payload) =>
+      DOWNLOAD_CHANNELS.has(channel) ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('blocked')),
+    onState: (callback) => {
+      if (typeof callback !== 'function') return;
+      ipcRenderer.on('queue:state', (event, snapshot) => callback(snapshot));
+    },
+  });
 }
 
 const MIN_WIDTH = 200;
@@ -607,3 +624,197 @@ ipcRenderer.on('translate:command', (event, payload) => {
   if (action === 'restore') reply(restorePage());
   else translatePage().then(reply).catch(() => reply({ ok: false, error: 'unavailable' }));
 });
+
+
+/* ---------- reader mode ----------
+ * The article is taken from this page's own DOM: the densest block of
+ * paragraphs, its title, its main image. Nothing is loaded from a third party.
+ * The reader is an overlay, so the page underneath stays untouched and closing
+ * it returns exactly where the reader was opened.
+ */
+const READER_MIN_SCORE = 600;
+let readerOpen = false;
+let readerNode = null;
+let readerSettings = { fontSize: 19, width: 'normal', theme: 'auto' };
+
+function textLength(node) {
+  return (node.innerText || '').trim().length;
+}
+
+function scoreCandidate(node) {
+  if (!node || !node.querySelectorAll) return 0;
+  const paragraphs = node.querySelectorAll('p');
+  if (paragraphs.length < 3) return 0;
+  let score = 0;
+  for (const paragraph of paragraphs) score += Math.min(600, textLength(paragraph));
+  score += Math.min(400, node.querySelectorAll('h2, h3').length * 40);
+  const links = node.querySelectorAll('a').length;
+  const text = textLength(node) || 1;
+  const linkDensity = links / (text / 100);
+  return score / (1 + linkDensity);
+}
+
+function findArticle() {
+  const preferred = document.querySelector('article, [itemprop="articleBody"], .article-body, .post-content, .entry-content, main');
+  if (preferred && scoreCandidate(preferred) >= READER_MIN_SCORE) return preferred;
+  let best = null;
+  let bestScore = 0;
+  for (const node of document.querySelectorAll('div, section, article, main')) {
+    const score = scoreCandidate(node);
+    if (score > bestScore) {
+      best = node;
+      bestScore = score;
+    }
+  }
+  return bestScore >= READER_MIN_SCORE ? best : null;
+}
+
+function articleTitle(article) {
+  const heading = article.querySelector('h1') || document.querySelector('h1');
+  const title = (heading && heading.innerText) || document.title || '';
+  return title.trim().slice(0, 300);
+}
+
+function mainImage(article) {
+  const candidates = [article.querySelector('img'), document.querySelector('meta[property="og:image"]')];
+  const og = document.querySelector('meta[property="og:image"]');
+  if (og && og.content) return og.content;
+  const img = candidates.find((node) => node && (node.src || node.getAttribute));
+  return img ? img.src || img.getAttribute('src') || '' : '';
+}
+
+function readerAvailable() {
+  return !!findArticle();
+}
+
+function closeReader() {
+  if (readerNode && readerNode.parentNode) readerNode.parentNode.removeChild(readerNode);
+  readerNode = null;
+  readerOpen = false;
+  document.documentElement.style.overflow = '';
+  ipcRenderer.invoke('reader:state', { open: false, available: readerAvailable() }).catch(() => {});
+}
+
+function applyReaderSettings(root) {
+  root.style.setProperty('--gb-reader-size', readerSettings.fontSize + 'px');
+  root.dataset.width = readerSettings.width;
+  const dark = readerSettings.theme === 'dark'
+    || (readerSettings.theme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  root.dataset.theme = dark ? 'dark' : 'light';
+}
+
+function openReader() {
+  const article = findArticle();
+  if (!article) return false;
+  const clone = article.cloneNode(true);
+  for (const junk of clone.querySelectorAll('script, style, iframe, form, nav, aside, footer, button, [aria-hidden="true"]')) {
+    junk.remove();
+  }
+  // The reader draws its own title, so the article's heading would repeat it.
+  for (const heading of clone.querySelectorAll('h1')) heading.remove();
+
+  const root = document.createElement('div');
+  root.id = 'gb-reader-root';
+  root.style.cssText =
+    'position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#ffffff;color:#14181f;' +
+    'font-family:Georgia,"Noto Naskh Arabic",serif;line-height:1.65;';
+
+  const bar = document.createElement('div');
+  bar.style.cssText =
+    'position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:10px 16px;' +
+    'background:inherit;border-bottom:1px solid rgba(128,128,128,.28);font:13px/1.2 system-ui,sans-serif;';
+
+  const label = document.createElement('span');
+  label.style.cssText = 'flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75';
+  label.textContent = location.href;
+
+  const mk = (text, title, onClick) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.title = title;
+    button.style.cssText =
+      'font:inherit;padding:4px 9px;border-radius:7px;border:1px solid rgba(128,128,128,.4);' +
+      'background:transparent;color:inherit;cursor:pointer';
+    button.addEventListener('click', onClick);
+    return button;
+  };
+
+  bar.append(
+    label,
+    mk('A-', 'Smaller text', () => {
+      readerSettings.fontSize = Math.max(14, readerSettings.fontSize - 1);
+      applyReaderSettings(root);
+    }),
+    mk('A+', 'Larger text', () => {
+      readerSettings.fontSize = Math.min(30, readerSettings.fontSize + 1);
+      applyReaderSettings(root);
+    }),
+    mk('↔', 'Width', () => {
+      const order = ['narrow', 'normal', 'wide'];
+      readerSettings.width = order[(order.indexOf(readerSettings.width) + 1) % order.length];
+      applyReaderSettings(root);
+    }),
+    mk('◐', 'Light or dark', () => {
+      readerSettings.theme = readerSettings.theme === 'dark' ? 'light' : 'dark';
+      applyReaderSettings(root);
+    }),
+    mk('✕', 'Back to the page', closeReader)
+  );
+
+  const body = document.createElement('div');
+  body.style.cssText = 'margin:0 auto;padding:28px 22px 80px;';
+  const heading = document.createElement('h1');
+  heading.textContent = articleTitle(article);
+  heading.style.cssText = 'font-size:1.7em;line-height:1.25;margin:0 0 6px;';
+  const source = document.createElement('div');
+  source.style.cssText = 'font:12.5px/1.4 system-ui,sans-serif;opacity:.6;margin-bottom:18px;';
+  source.textContent = location.hostname;
+  body.append(heading, source);
+
+  const image = mainImage(article);
+  if (image) {
+    const figure = document.createElement('img');
+    figure.src = image;
+    figure.alt = '';
+    figure.style.cssText = 'max-width:100%;height:auto;border-radius:10px;margin:0 0 18px;display:block;';
+    body.append(figure);
+  }
+  body.append(clone);
+
+  root.append(bar, body);
+  document.documentElement.style.overflow = 'hidden';
+  document.body.append(root);
+
+  const widths = { narrow: '34rem', normal: '42rem', wide: '54rem' };
+  body.style.maxWidth = widths[readerSettings.width] || widths.normal;
+  applyReaderSettings(root);
+  readerNode = root;
+  readerOpen = true;
+  ipcRenderer.invoke('reader:state', { open: true, available: true }).catch(() => {});
+  return true;
+}
+
+ipcRenderer.on('reader:command', (event, payload) => {
+  const action = payload && payload.action;
+  if (action === 'close' || (action === 'toggle' && readerOpen)) {
+    closeReader();
+    return;
+  }
+  if (action === 'toggle' || action === 'open') openReader();
+  if (payload && payload.settings) {
+    readerSettings = Object.assign(readerSettings, payload.settings);
+    if (readerNode) applyReaderSettings(readerNode);
+  }
+});
+
+// Report whether this page looks like an article, shortly after it settles.
+let readerProbe = 0;
+const probeReader = () => {
+  readerProbe += 1;
+  if (readerProbe > 6) return;
+  const available = readerAvailable();
+  ipcRenderer.invoke('reader:state', { open: readerOpen, available }).catch(() => {});
+  setTimeout(probeReader, 1200);
+};
+setTimeout(probeReader, 1500);

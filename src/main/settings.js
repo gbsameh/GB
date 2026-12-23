@@ -25,6 +25,23 @@ const SCHEMA = {
   startTiles: { type: 'boolean', default: true },
   dataSaver: { type: 'boolean', default: false },
   clearHistoryOnExit: { type: 'boolean', default: false },
+  reduceMotion: { type: 'boolean', default: false },
+  assistant: {
+    type: 'object',
+    fields: {
+      endpoint: { type: 'string', default: '', maxLength: 300 },
+      model: { type: 'string', default: '', maxLength: 120 },
+      hidden: { type: 'boolean', default: false },
+    },
+  },
+  reader: {
+    type: 'object',
+    fields: {
+      fontSize: { type: 'number', default: 19, min: 14, max: 30 },
+      width: { type: 'enum', values: ['narrow', 'normal', 'wide'], default: 'normal' },
+      theme: { type: 'enum', values: ['auto', 'light', 'dark'], default: 'auto' },
+    },
+  },
   translate: {
     type: 'object',
     fields: {
@@ -49,6 +66,7 @@ const SCHEMA = {
       dir: { type: 'string', default: '', maxLength: 4096 },
       askWhereToSave: { type: 'boolean', default: false },
       history: { type: 'history', default: [], maxItems: 60 },
+      concurrency: { type: 'number', default: 2, min: 1, max: 5 },
     },
   },
   images: {

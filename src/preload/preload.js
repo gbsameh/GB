@@ -46,6 +46,21 @@ contextBridge.exposeInMainWorld('gb', {
     menu: () => invoke('shield:menu'),
   },
 
+  assistant: {
+    toggle: () => invoke('assistant:toggle'),
+    status: () => invoke('assistant:status'),
+  },
+
+  reader: {
+    toggle: () => invoke('reader:toggle'),
+  },
+
+  split: {
+    menu: () => invoke('split:menu'),
+    toggle: () => invoke('split:toggle'),
+    close: () => invoke('split:close'),
+  },
+
   translate: {
     menu: () => invoke('translate:menu'),
   },
@@ -94,6 +109,7 @@ contextBridge.exposeInMainWorld('gb', {
     start: (quality, url) => invoke('downloads:start', { quality, url }),
     cancel: (jobId) => invoke('downloads:cancel', { jobId }),
     openFolder: () => invoke('downloads:open-folder'),
+    manager: () => invoke('downloads:manager'),
   },
 
   video: {

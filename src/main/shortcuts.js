@@ -20,6 +20,11 @@ function actionFor(input) {
   if (input.alt && key === 'arrowleft') return 'back';
   if (input.alt && key === 'arrowright') return 'forward';
   if (ctrl && key === 'tab') return shift ? 'prev-tab' : 'next-tab';
+  if (ctrl && shift && key === '\\\\') return 'split-toggle';
+  if (ctrl && shift && key === 'l') return 'lock-now';
+  if (ctrl && (key === '=' || key === '+')) return 'zoom-in';
+  if (ctrl && key === '-') return 'zoom-out';
+  if (ctrl && key === '0') return 'zoom-reset';
   if (key === 'f12') return 'devtools';
   return null;
 }

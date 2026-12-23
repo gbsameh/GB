@@ -55,6 +55,9 @@ class TabManager extends EventEmitter {
     this.videoFullscreen = false;
     this.savedChromeHeight = this.chromeHeight;
 
+    if (typeof this.initSplit === 'function') this.initSplit();
+    if (typeof this.initPanel === 'function') this.initPanel();
+
     this.boundLayout = () => this.layout();
     for (const name of ['resize', 'maximize', 'unmaximize', 'restore', 'enter-full-screen', 'leave-full-screen']) {
       win.on(name, this.boundLayout);
@@ -264,6 +267,22 @@ class TabManager extends EventEmitter {
     });
   }
 
+  // Zoom belongs to the tab, so two panes in a split view keep their own level.
+  zoom(delta) {
+    const tab = this.active();
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false };
+    const current = typeof tab.zoom === 'number' ? tab.zoom : 0;
+    const next = delta === 0 ? 0 : Math.max(-3, Math.min(5, current + delta));
+    tab.zoom = next;
+    try {
+      tab.webContents.setZoomLevel(next);
+    } catch (err) {
+      return { ok: false };
+    }
+    this.emitChange();
+    return { ok: true, zoom: next };
+  }
+
   setVideoFullscreen(on) {
     if (this.videoFullscreen === on) return;
     this.videoFullscreen = on;
@@ -291,7 +310,7 @@ class TabManager extends EventEmitter {
     } catch (err) {
       return;
     }
-    const width = Math.max(0, size[0]);
+    const width = Math.max(0, size[0] - (this.panelWidth || 0));
     const height = Math.max(0, size[1]);
     const top = this.videoFullscreen ? 0 : this.chromeHeight;
     const viewHeight = Math.max(0, height - top);
@@ -349,6 +368,10 @@ class TabManager extends EventEmitter {
     if (index !== -1) this.order.splice(index, 1);
     adblock.forgetSite(tab.webContents.id);
 
+    if (this.splitId === id) {
+      if (typeof this.clearSplit === 'function') this.clearSplit();
+      this.splitId = null;
+    }
     if (wasActive) {
       try {
         this.win.contentView.removeChildView(tab.view);
@@ -453,12 +476,17 @@ class TabManager extends EventEmitter {
           loading: tab.loading,
           error: tab.error,
           active: tab.id === this.activeId,
+          readerAvailable: !!tab.readerAvailable,
+          readerOpen: !!tab.readerOpen,
           canGoBack,
           canGoForward,
         };
       }),
       adblock: adblock.stateFor(host, activeTab && activeTab.webContents ? activeTab.webContents.id : null),
       bookmarked: !!(activeTab && store.findBookmark(activeTab.url)),
+      splitId: this.splitId || null,
+      panelOpen: !!this.panelWidth,
+      splitRatio: this.splitRatio || 0.5,
     };
   }
 
@@ -477,6 +505,9 @@ class TabManager extends EventEmitter {
     this.activeId = null;
   }
 }
+
+require('./split-view')(TabManager);
+require('./assistant-panel')(TabManager);
 
 module.exports = { TabManager };
 
