@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld('gbSettings', {
   voiceNoteConvert: (input) => invoke('voicenote:convert', { input }),
   voiceNoteCancel: (jobId) => invoke('voicenote:cancel', { jobId }),
   voiceNoteStatus: () => invoke('voicenote:status'),
+  vaultList: () => invoke('vault:list'),
+  vaultReveal: (id) => invoke('vault:reveal', { id }),
+  vaultUpdate: (id, patch) => invoke('vault:update', Object.assign({ id }, patch || {})),
+  vaultRemove: (id) => invoke('vault:remove', { id }),
+  vaultGenerate: (length) => invoke('vault:generate', { length }),
+
   onTheme: subscribe('settings:theme'),
   onLanguage: subscribe('settings:language'),
   onVoiceNote: subscribe('voicenote:event'),

@@ -12,6 +12,7 @@ const path = require('path');
 
 const config = require('./config');
 const adblock = require('./adblock');
+const store = require('./store');
 const media = require('./media-sniffer');
 const debug = require('./debug');
 const { resolveInput, hostnameOf } = require('./urls');
@@ -156,6 +157,18 @@ class TabManager extends EventEmitter {
     }
   }
 
+  // History is for normal sessions only: never incognito, never the Tor window.
+  recordVisit(tab) {
+    if (!tab || this.incognito || this.tor) return;
+    const url = String(tab.url || '');
+    if (!/^https?:|^file:/i.test(url)) return;
+    try {
+      store.historyAdd({ url, title: tab.title || '' });
+    } catch (err) {
+      /* history must never get in the way of a page load */
+    }
+  }
+
   wire(tab) {
     const wc = tab.webContents;
 
@@ -173,6 +186,7 @@ class TabManager extends EventEmitter {
 
     wc.on('did-stop-loading', () => {
       tab.loading = false;
+      this.recordVisit(tab);
       this.emitChange();
     });
 
@@ -180,6 +194,7 @@ class TabManager extends EventEmitter {
       tab.url = url;
       tab.host = hostnameOf(url);
       adblock.setSite(wc.id, url);
+      this.recordVisit(tab);
       this.emitChange();
     });
 
@@ -443,6 +458,7 @@ class TabManager extends EventEmitter {
         };
       }),
       adblock: adblock.stateFor(host, activeTab && activeTab.webContents ? activeTab.webContents.id : null),
+      bookmarked: !!(activeTab && store.findBookmark(activeTab.url)),
     };
   }
 

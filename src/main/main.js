@@ -16,6 +16,7 @@ const floating = require('./floating-video');
 const debug = require('./debug');
 const updater = require('./updater');
 const tools = require('./tools');
+const store = require('./store');
 
 // The name drives the user-data folder (%APPDATA%\GB on Windows).
 app.setName(config.APP_NAME);
@@ -80,6 +81,54 @@ if (!gotLock) {
             if (active) entry.tabs.load(active, targetUrl);
             await new Promise((resolve) => setTimeout(resolve, 7000));
           }
+          if (process.env.GB_TRANSLATE_TEST) {
+            const tab = entry.tabs.active();
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const before = await tab.webContents.executeJavaScript('document.body.innerText', true);
+            tab.webContents.send('translate:command', { action: 'translate' });
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+            const after = await tab.webContents.executeJavaScript('document.body.innerText', true);
+            await debug.capture(tab.webContents, shotBase + '-translated.png');
+            tab.webContents.send('translate:command', { action: 'restore' });
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            const restored = await tab.webContents.executeJavaScript('document.body.innerText', true);
+            console.log('[translate] before', JSON.stringify(before.slice(0, 90)));
+            console.log('[translate] after ', JSON.stringify(after.slice(0, 120)));
+            console.log('[translate] restore same:', restored === before);
+          }
+          if (process.env.GB_VAULT_TEST) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const tab = entry.tabs.active();
+            const submitted = await tab.webContents.executeJavaScript(
+              "(() => { const f = document.getElementById('f'); if (!f) return 'no-form'; const u = f.querySelector('input[type=text]'); const p = f.querySelector('input[type=password]'); u.value = 'sameh'; p.value = 'secret123'; f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); return 'submitted'; })()",
+              true
+            );
+            console.log('[vault] form', submitted);
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const notice = await entry.win.webContents.executeJavaScript(
+              "({hidden: document.getElementById('notice').hidden, text: document.getElementById('notice-text').textContent, action: document.getElementById('notice-action').textContent})",
+              true
+            );
+            console.log('[vault] notice', JSON.stringify(notice));
+            console.log('[vault] status', JSON.stringify(require('./vault').status()));
+            await debug.capture(entry.win.webContents, shotBase + '-vault.png');
+          }
+          if (process.env.GB_STORE_TEST) {
+            const active = entry.tabs.active();
+            if (active) entry.tabs.load(active, 'file:///workspace/sameh-browser/test/images.html');
+            await new Promise((resolve) => setTimeout(resolve, 3500));
+            store.addBookmark({ url: 'https://example.com/', title: 'Example Domain' });
+            store.addFolder('Work');
+            const pages = ['gb://bookmarks/', 'gb://history/'];
+            for (const page of pages) {
+              const created = entry.tabs.create({ url: page, activate: true });
+              await new Promise((resolve) => setTimeout(resolve, 2500));
+              const shot = shotBase + '-' + (page.includes('bookmarks') ? 'bookmarks' : 'history') + '.png';
+              if (created && created.webContents) await debug.capture(created.webContents, shot);
+            }
+            console.log('[store] stats', JSON.stringify(store.stats()));
+            console.log('[store] history', JSON.stringify(store.historyList({ limit: 3 }).map((item) => ({ url: item.url, title: item.title }))));
+          }
           if (process.env.GB_TOOLS_TEST) {
             const pending = tools.ensure();
             await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -108,7 +157,7 @@ if (!gotLock) {
             console.log('[notice] clicked saver, visible:', await entry.win.webContents.executeJavaScript("!document.getElementById('notice').hidden", true));
           }
           if (process.env.GB_SLEEP_TEST) {
-            if (process.env.GB_TEST_PAGE) entry.tabs.create({ url: process.env.GB_TEST_PAGE, activate: false });
+            entry.tabs.create({ url: 'file:///workspace/sameh-browser/test/images.html', activate: false });
             await new Promise((resolve) => setTimeout(resolve, 9000));
             const summary = entry.tabs.state();
             await debug.capture(entry.win.webContents, shotBase + '-sleeping.png');
@@ -133,13 +182,6 @@ if (!gotLock) {
               console.error('[shot] picker window missing');
             }
           }
-          if (process.env.GB_SETTINGS) {
-            const settingsWindow = require('./settings-window');
-            settingsWindow.open(entry);
-            await new Promise((resolve) => setTimeout(resolve, 4000));
-            const sw = settingsWindow.current();
-            if (sw) await debug.capture(sw.webContents, shotBase + '-settings.png');
-          }
           console.log('[shot] done');
         } catch (err) {
           console.error('[shot] error', err && err.message);
@@ -147,6 +189,8 @@ if (!gotLock) {
         app.quit();
       }, 4000);
     }
+
+    require('./vault').prime().catch(() => {});
 
     // Updates: quiet check after launch, then on a long interval. Silent in a
     // source run, and it never restarts on its own.
@@ -181,5 +225,12 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     downloads.cancelAll();
+    try {
+      const settingsModule = require('./settings');
+      if (settingsModule.get('clearHistoryOnExit') === true) store.historyClear();
+      store.flush();
+    } catch (err) {
+      /* a failed write must never block quitting */
+    }
   });
 }

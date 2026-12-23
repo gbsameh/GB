@@ -183,3 +183,47 @@ body.has-wallpaper .footer {
   position: relative;
   z-index: 1;
 }
+
+/* bookmarks and recent history on the start page */
+.store-block {
+  margin-top: 26px;
+  width: 100%;
+}
+
+.store-block h2 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12.5px;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chips a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

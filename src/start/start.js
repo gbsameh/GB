@@ -97,6 +97,56 @@ function applyStrings() {
   linksBlock.hidden = !tiles;
 }
 
+// Bookmarks and recent history, read through the gb:// bridge. Both are
+// optional: if the bridge is missing the start page still works.
+function chip(label, url, title) {
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.textContent = label;
+  if (title) anchor.title = title;
+  return anchor;
+}
+
+async function loadStore() {
+  const bridge = window.gbStore;
+  if (!bridge) return;
+  const strings = state.strings || {};
+  const bookmarksTitle = (strings.bookmarks && strings.bookmarks.title) || 'Bookmarks';
+  const historyTitle = (strings.history && strings.history.recent) || 'Recently visited';
+
+  try {
+    const data = await bridge.call('store:bookmarks');
+    const list = (data && data.bookmarks) || [];
+    const box = document.getElementById('bookmarks-chips');
+    box.textContent = '';
+    const recent = list.slice(-10).reverse();
+    for (const item of recent) box.appendChild(chip(item.title || item.url, item.url, item.url));
+    document.getElementById('bookmarks-title').textContent = bookmarksTitle;
+    document.getElementById('bookmarks-block').hidden = !recent.length;
+  } catch (err) {
+    document.getElementById('bookmarks-block').hidden = true;
+  }
+
+  try {
+    const data = await bridge.call('store:history', { op: 'list', limit: 40 });
+    const entries = (data && data.entries) || [];
+    const seen = new Set();
+    const box = document.getElementById('history-chips');
+    box.textContent = '';
+    for (const entry of entries) {
+      const host = entry.host || entry.url;
+      if (seen.has(host)) continue;
+      seen.add(host);
+      box.appendChild(chip(entry.title || host, entry.url, entry.url));
+      if (seen.size >= 8) break;
+    }
+    document.getElementById('history-title').textContent = historyTitle;
+    document.getElementById('history-block').hidden = !seen.size;
+  } catch (err) {
+    document.getElementById('history-block').hidden = true;
+  }
+}
+
 async function loadTheme() {
   try {
     const theme = await readJson('/theme');
@@ -126,6 +176,7 @@ window.gbApplyTheme = () => {
 window.gbApplyLanguage = async () => {
   await loadLanguage();
   await loadTheme();
+  await loadStore();
 };
 
 async function main() {
@@ -149,6 +200,7 @@ async function main() {
 
   await loadLanguage();
   await loadTheme();
+  await loadStore();
   document.getElementById('query').focus();
 }
 

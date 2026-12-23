@@ -46,6 +46,26 @@ contextBridge.exposeInMainWorld('gb', {
     menu: () => invoke('shield:menu'),
   },
 
+  translate: {
+    menu: () => invoke('translate:menu'),
+  },
+
+  vault: {
+    status: () => invoke('vault:status'),
+    list: () => invoke('vault:list'),
+    reveal: (id) => invoke('vault:reveal', { id }),
+    update: (id, patch) => invoke('vault:update', Object.assign({ id }, patch || {})),
+    remove: (id) => invoke('vault:remove', { id }),
+    generate: (length) => invoke('vault:generate', { length }),
+    savePending: () => invoke('vault:save-pending'),
+    dismiss: () => invoke('vault:dismiss'),
+  },
+
+  bookmarks: {
+    menu: () => invoke('bookmarks:menu'),
+    state: () => invoke('store:bookmarks'),
+  },
+
   tools: {
     state: () => invoke('tools:state'),
     retry: (which) => invoke('tools:retry', { which }),
@@ -97,5 +117,7 @@ contextBridge.exposeInMainWorld('gb', {
     focusAddress: subscribe('ui:focus-address'),
     updateState: subscribe('update:state'),
     toolsState: subscribe('tools:state'),
+    vaultOffer: subscribe('vault:offer'),
+    translateNotice: subscribe('translate:notice'),
   },
 });

@@ -22,6 +22,7 @@ const state = {
   noticeAction: null,
   update: { status: 'idle', version: '', ready: false },
   tools: { status: 'idle', progress: 0, current: '', error: '' },
+  bookmarked: false,
   toolsNotice: false,
   updateNotice: '',
   addressDirty: false,
@@ -182,6 +183,20 @@ function updateToolbar() {
     saver.setAttribute('aria-label', t('saver.badge'));
   }
 
+  const translateBtn = el('translate-toggle');
+  if (translateBtn) {
+    const page = tab && /^https?:/i.test(tab.url || '');
+    translateBtn.hidden = !page;
+  }
+
+  const star = el('bookmark-star');
+  if (star) {
+    const page = tab && /^https?:/i.test(tab.url || '');
+    star.hidden = !page;
+    star.classList.toggle('active', !!(page && state.bookmarked));
+    if (window.GBIcons) window.GBIcons.setState(star, 'star', !!(page && state.bookmarked), 17);
+  }
+
   const badge = el('site-badge');
   if (state.tor) {
     badge.hidden = false;
@@ -218,6 +233,23 @@ function showNotice(text, options = {}) {
       if (el('notice-text').textContent === text) notice.hidden = true;
     }, options.autoHideMs);
   }
+}
+
+function applyVaultOffer(info) {
+  if (!info) return;
+  if (!info.available) {
+    const reason = t('vault.reason.' + (info.reason || 'os-unavailable'));
+    showNotice(t('vault.unavailable', { reason }));
+    return;
+  }
+  const who = info.username ? info.username + ' - ' : '';
+  showNotice(t('vault.saveOffer', { site: info.origin, user: who }), {
+    actionLabel: t('vault.save'),
+    action: () => {
+      hideNotice();
+      if (window.gb.vault) window.gb.vault.savePending();
+    },
+  });
 }
 
 function applyToolsState(info) {
@@ -398,6 +430,7 @@ function openPanel(name) {
 function applyTabsState(payload) {
   state.tabs = payload.tabs || [];
   state.activeId = payload.activeId;
+  state.bookmarked = !!payload.bookmarked;
   if (payload.adblock) state.adblock = payload.adblock;
   renderTabs();
   updateToolbar();
@@ -478,6 +511,18 @@ function wire() {
     node.addEventListener('click', () => window.gb.window.control(node.dataset.win));
   }
 
+  const translateBtn = el('translate-toggle');
+  if (translateBtn) {
+    translateBtn.addEventListener('click', () => {
+      if (window.gb.translate) window.gb.translate.menu();
+    });
+  }
+
+  window.gb.on.translateNotice((info) => {
+    const reason = info && info.error === 'disabled' ? t('translate.disabled') : t('translate.unavailable');
+    showNotice(reason);
+  });
+
   el('notice-close').addEventListener('click', () => hideNotice());
   el('notice-action').addEventListener('click', () => {
     if (typeof state.noticeAction === 'function') state.noticeAction();
@@ -496,12 +541,20 @@ function wire() {
     });
   }
 
+  const star = el('bookmark-star');
+  if (star) {
+    star.addEventListener('click', () => {
+      if (window.gb.bookmarks) window.gb.bookmarks.menu();
+    });
+  }
+
   el('start-download').addEventListener('click', () => window.gb.downloads.start(state.quality));
   el('open-folder').addEventListener('click', () => window.gb.downloads.openFolder());
 
   window.gb.on.tabsState((payload) => applyTabsState(payload));
   window.gb.on.updateState((update) => applyUpdateState(update));
   window.gb.on.toolsState((info) => applyToolsState(info));
+  window.gb.on.vaultOffer((info) => applyVaultOffer(info));
   window.gb.on.theme((theme) => applyTheme(theme));
   window.gb.on.language((payload) => applyLanguage(payload));
   window.gb.on.downloads((data) => handleDownloadEvent(data));

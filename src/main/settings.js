@@ -24,6 +24,17 @@ const SCHEMA = {
   wallpaperPath: { type: 'string', default: '', maxLength: 4096 },
   startTiles: { type: 'boolean', default: true },
   dataSaver: { type: 'boolean', default: false },
+  clearHistoryOnExit: { type: 'boolean', default: false },
+  translate: {
+    type: 'object',
+    fields: {
+      enabled: { type: 'boolean', default: true },
+      provider: { type: 'enum', values: ['lingva', 'libre'], default: 'lingva' },
+      endpoint: { type: 'string', default: '', maxLength: 300 },
+      apiKey: { type: 'string', default: '', maxLength: 300 },
+      target: { type: 'enum', values: ['', 'ar', 'en'], default: '' },
+    },
+  },
   tabs: {
     type: 'object',
     fields: {

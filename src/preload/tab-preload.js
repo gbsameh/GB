@@ -9,6 +9,27 @@
 
 const { ipcRenderer, webFrame } = require('electron');
 
+// Internal pages (gb://bookmarks, gb://history) get a small bridge to the
+// store. Ordinary web pages never see this object, and only these channels
+// are reachable through it.
+if (location.protocol === 'gb:') {
+  const { contextBridge } = require('electron');
+  const CHANNELS = new Set([
+    'store:boot',
+    'store:bookmarks',
+    'store:bookmark',
+    'store:folder',
+    'store:history',
+    'store:export',
+    'store:import',
+    'store:open',
+  ]);
+  contextBridge.exposeInMainWorld('gbStore', {
+    call: (channel, payload) =>
+      CHANNELS.has(channel) ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('blocked')),
+  });
+}
+
 const MIN_WIDTH = 200;
 const MIN_HEIGHT = 120;
 const MIN_DURATION = 10;
@@ -333,3 +354,256 @@ if (document.readyState === 'loading') {
 } else {
   boot();
 }
+
+/* ---------- saved logins ----------
+ * Finds password fields on this page, asks the main process to fill them when a
+ * login was saved for this exact origin, and offers to save what the user typed
+ * when a form is submitted. Everything is origin-checked in the main process;
+ * this side never decides who may read a password.
+ */
+
+const LOGIN_MAX_ATTEMPTS = 12;
+
+function passwordInputs() {
+  const list = [];
+  for (const node of document.querySelectorAll('input[type="password"]')) {
+    if (node.disabled || node.readOnly) continue;
+    const rect = node.getBoundingClientRect();
+    if (rect.width < 20 || rect.height < 8) continue;
+    list.push(node);
+  }
+  return list;
+}
+
+function formOf(node) {
+  return node.form || node.closest('form') || node.parentElement;
+}
+
+function usernameInput(form, passwordNode) {
+  const selector = 'input[autocomplete="username"], input[type="email"], input[name*="user" i], input[name*="email" i], input[id*="user" i], input[id*="email" i], input[type="text"]';
+  const candidates = form.querySelectorAll(selector);
+  for (const node of candidates) {
+    if (node === passwordNode || node.type === 'password') continue;
+    const rect = node.getBoundingClientRect();
+    if (rect.width < 20) continue;
+    return node;
+  }
+  return null;
+}
+
+function setValue(node, value) {
+  if (!node || typeof value !== 'string' || !value) return;
+  node.focus({ preventScroll: true });
+  node.value = value;
+  node.dispatchEvent(new Event('input', { bubbles: true }));
+  node.dispatchEvent(new Event('change', { bubbles: true }));
+  node.blur();
+}
+
+let filledOrigin = '';
+
+async function fillLogins() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const fields = passwordInputs();
+  if (!fields.length) return;
+  if (filledOrigin === location.origin) return;
+  filledOrigin = location.origin;
+  let result = null;
+  try {
+    result = await ipcRenderer.invoke('vault:fill', { origin: location.origin, url: location.href });
+  } catch (err) {
+    return;
+  }
+  if (!result || !result.ok || !result.credential) return;
+  const password = fields[0];
+  if (password.value) return; // never overwrite what the user typed
+  setValue(usernameInput(formOf(password), password), result.credential.username);
+  setValue(password, result.credential.password);
+}
+
+function watchLoginForms() {
+  if (!/^https?:$/.test(location.protocol)) return;
+
+  document.addEventListener(
+    'submit',
+    (event) => {
+      const form = event.target;
+      if (!form || form.nodeType !== 1) return;
+      const fields = Array.from(form.querySelectorAll ? form.querySelectorAll('input[type="password"]') : []);
+      if (!fields.length) return;
+      const password = fields[0];
+      if (!password.value) return;
+      const user = usernameInput(form, password);
+      ipcRenderer
+        .invoke('vault:submit', {
+          origin: location.origin,
+          url: location.href,
+          username: user ? user.value : '',
+          password: password.value,
+          signup: fields.length > 1,
+        })
+        .catch(() => {});
+    },
+    true
+  );
+
+  // Some sites submit without a form element: catch the Enter key in a field.
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Enter') return;
+      const node = event.target;
+      if (!node || node.type !== 'password' || !node.value) return;
+      const form = formOf(node);
+      if (!form) return;
+      const user = usernameInput(form, node);
+      ipcRenderer
+        .invoke('vault:submit', {
+          origin: location.origin,
+          url: location.href,
+          username: user ? user.value : '',
+          password: node.value,
+          signup: form.querySelectorAll('input[type="password"]').length > 1,
+        })
+        .catch(() => {});
+    },
+    true
+  );
+
+  let attempts = 0;
+  const tick = () => {
+    fillLogins().catch(() => {});
+    try {
+      offerGeneratedPassword();
+    } catch (err) {
+      /* a page that fights the DOM must not break this script */
+    }
+    attempts += 1;
+    if (attempts < LOGIN_MAX_ATTEMPTS) setTimeout(tick, 900);
+  };
+  setTimeout(tick, 500);
+}
+
+
+/* ---------- strong password offer on sign-up forms ----------
+ * Two password fields in one form is a sign-up form. A small button next to the
+ * first field fills both with a generated password, and only when the user
+ * presses it.
+ */
+function offerGeneratedPassword() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const fields = passwordInputs();
+  if (fields.length < 2) return;
+  const form = formOf(fields[0]);
+  if (!form || form.querySelector('[data-gb-generate]')) return;
+  if (fields.some((field) => field.value)) return;
+
+  const chip = document.createElement('button');
+  chip.type = 'button';
+  chip.dataset.gbGenerate = '1';
+  chip.textContent = 'Use a strong password';
+  chip.style.cssText =
+    'margin:6px 0;padding:5px 10px;border-radius:8px;border:1px solid currentColor;' +
+    'background:transparent;font:inherit;font-size:12px;cursor:pointer;opacity:.85';
+
+  chip.addEventListener('click', async (event) => {
+    event.preventDefault();
+    let generated = null;
+    try {
+      generated = await ipcRenderer.invoke('vault:generate', { length: 20 });
+    } catch (err) {
+      return;
+    }
+    if (!generated || !generated.password) return;
+    for (const field of passwordInputs()) setValue(field, generated.password);
+    chip.remove();
+  });
+
+  if (fields[0].parentElement) fields[0].parentElement.insertBefore(chip, fields[0].nextSibling);
+}
+
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', watchLoginForms, { once: true });
+} else {
+  watchLoginForms();
+}
+
+/* ---------- page translation ----------
+ * The text leaves the machine, so this only runs when the user asks for it.
+ * Originals are kept here so "restore" is exact.
+ */
+const TRANSLATABLE_SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|svg|SVG)$/;
+let translatedNodes = null;
+
+function collectTextNodes() {
+  const nodes = [];
+  if (!document.body) return nodes;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !node.nodeValue.trim() || node.nodeValue.trim().length < 2) {
+        return NodeFilter.FILTER_REJECT;
+      }
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (TRANSLATABLE_SKIP.test(parent.tagName)) return NodeFilter.FILTER_REJECT;
+      if (parent.closest('[contenteditable="true"]')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let node = walker.nextNode();
+  while (node && nodes.length < 500) {
+    nodes.push(node);
+    node = walker.nextNode();
+  }
+  return nodes;
+}
+
+async function translatePage() {
+  if (translatedNodes) return { ok: true, already: true };
+  const nodes = collectTextNodes();
+  if (!nodes.length) return { ok: false, error: 'nothing' };
+  const texts = nodes.map((node) => node.nodeValue.trim());
+  let result = null;
+  try {
+    result = await ipcRenderer.invoke('translate:texts', { texts, url: location.href });
+  } catch (err) {
+    return { ok: false, error: 'unavailable' };
+  }
+  if (!result || !result.ok) return result || { ok: false, error: 'unavailable' };
+  const applied = [];
+  nodes.forEach((node, index) => {
+    const value = result.translations[index];
+    if (!value) return;
+    applied.push({ node, original: node.nodeValue });
+    const leading = node.nodeValue.match(/^\s*/)[0];
+    const trailing = node.nodeValue.match(/\s*$/)[0];
+    node.nodeValue = leading + value + trailing;
+  });
+  translatedNodes = applied;
+  document.documentElement.dataset.gbTranslated = result.target || '';
+  return { ok: true, count: applied.length, failures: result.failures || 0 };
+}
+
+function restorePage() {
+  if (!translatedNodes) return { ok: false, error: 'nothing' };
+  for (const item of translatedNodes) {
+    try {
+      item.node.nodeValue = item.original;
+    } catch (err) {
+      /* the node may be gone */
+    }
+  }
+  translatedNodes = null;
+  delete document.documentElement.dataset.gbTranslated;
+  return { ok: true };
+}
+
+ipcRenderer.on('translate:command', (event, payload) => {
+  const action = payload && payload.action;
+  const reply = (result) => {
+    ipcRenderer.invoke('translate:result', Object.assign({ action }, result)).catch(() => {});
+  };
+  if (action === 'restore') reply(restorePage());
+  else translatePage().then(reply).catch(() => reply({ ok: false, error: 'unavailable' }));
+});

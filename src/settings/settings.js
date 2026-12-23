@@ -323,6 +323,13 @@ function buildData() {
   }
   node.appendChild(row('settings.dataWhat', t('settings.dataWhatHint'), checks, 'cookies cache site data downloads clear'));
 
+  const clearOnExit = toggleButton(
+    S.settings.clearHistoryOnExit ? t('settings.on') : t('settings.off'),
+    !!S.settings.clearHistoryOnExit,
+    () => save('clearHistoryOnExit', !S.settings.clearHistoryOnExit)
+  );
+  node.appendChild(row('history.clearOnExit', t('history.clearOnExitHint'), clearOnExit, 'history clear exit privacy'));
+
   const range = document.createElement('select');
   for (const option of [
     { value: 'hour', labelKey: 'settings.rangeHour' },
@@ -361,6 +368,150 @@ function buildData() {
     )
   );
   node.appendChild(row('settings.dataWhere', t('settings.dataWhereHint'), [], 'storage profile folder user data'));
+  return node;
+}
+
+function buildTranslate() {
+  const node = section('translate', 'translate.sectionTitle', 'translate.sectionHint');
+  const current = S.settings.translate || {};
+
+  const toggle = toggleButton(
+    current.enabled !== false ? t('settings.on') : t('settings.off'),
+    current.enabled !== false,
+    () => save('translate.enabled', current.enabled === false)
+  );
+  node.appendChild(row('translate.enabled', t('translate.note'), toggle, 'translation provider'));
+
+  const provider = segmented(
+    [
+      { value: 'lingva', label: 'Lingva (free)' },
+      { value: 'libre', label: 'LibreTranslate' },
+    ],
+    current.provider || 'lingva',
+    (value) => save('translate.provider', value)
+  );
+  node.appendChild(row('translate.provider', '', provider, 'translation provider free paid'));
+
+  const endpoint = document.createElement('input');
+  endpoint.type = 'text';
+  endpoint.className = 'text-input';
+  endpoint.value = current.endpoint || '';
+  endpoint.addEventListener('change', () => save('translate.endpoint', endpoint.value.trim()));
+  node.appendChild(row('translate.endpoint', '', endpoint, 'translation url endpoint'));
+
+  const key = document.createElement('input');
+  key.type = 'password';
+  key.className = 'text-input';
+  key.value = current.apiKey || '';
+  key.addEventListener('change', () => save('translate.apiKey', key.value.trim()));
+  node.appendChild(row('translate.apiKey', '', key, 'translation api key paid'));
+
+  const target = segmented(
+    [
+      { value: '', label: t('translate.auto') },
+      { value: 'ar', label: 'العربية' },
+      { value: 'en', label: 'English' },
+    ],
+    current.target || '',
+    (value) => save('translate.target', value)
+  );
+  node.appendChild(row('translate.target', '', target, 'translation language target'));
+
+  return node;
+}
+
+function buildPasswords() {
+  const node = section('passwords', 'settings.section.passwords', 'settings.section.passwordsHint');
+  const box = document.createElement('div');
+  box.className = 'checks';
+  node.appendChild(box);
+
+  const refresh = async () => {
+    box.textContent = '';
+    let data = null;
+    try {
+      data = await window.gbSettings.vaultList();
+    } catch (err) {
+      data = null;
+    }
+    const vault = (data && data.vault) || {};
+
+    if (!vault.available) {
+      const note = document.createElement('div');
+      note.className = 'section-hint';
+      note.textContent = t('vault.unavailable', {
+        reason: t('vault.reason.' + (vault.reason || 'os-unavailable')),
+      });
+      box.appendChild(note);
+      return;
+    }
+
+    const entries = (data && data.entries) || [];
+    if (!entries.length) {
+      const empty = document.createElement('div');
+      empty.className = 'section-hint';
+      empty.textContent = t('vault.empty');
+      box.appendChild(empty);
+    }
+
+    for (const entry of entries) {
+      const item = document.createElement('div');
+      item.className = 'vault-item';
+
+      const who = document.createElement('div');
+      who.className = 'vault-who';
+      const site = document.createElement('div');
+      site.className = 'vault-site';
+      site.textContent = entry.origin;
+      const user = document.createElement('div');
+      user.className = 'vault-user';
+      user.textContent = entry.username || '—';
+      const secret = document.createElement('div');
+      secret.className = 'vault-secret';
+      secret.hidden = true;
+      who.append(site, user, secret);
+
+      const actions = document.createElement('div');
+      actions.className = 'vault-actions';
+
+      const toggle = button(t('vault.view'), async () => {
+        if (!secret.hidden) {
+          secret.hidden = true;
+          secret.textContent = '';
+          toggle.textContent = t('vault.view');
+          return;
+        }
+        const revealed = await window.gbSettings.vaultReveal(entry.id);
+        if (revealed && revealed.ok && revealed.entry) {
+          secret.textContent = revealed.entry.password;
+          secret.hidden = false;
+          toggle.textContent = t('vault.hide');
+        }
+      });
+
+      const edit = button(t('vault.edit'), async () => {
+        const name = window.prompt(t('vault.username'), entry.username || '');
+        if (name === null) return;
+        const generated = await window.gbSettings.vaultGenerate(20);
+        const pass = window.prompt(t('vault.password'), (generated && generated.password) || '');
+        if (pass === null) return;
+        await window.gbSettings.vaultUpdate(entry.id, { username: name, password: pass });
+        await refresh();
+      });
+
+      const remove = button(t('vault.delete'), async () => {
+        if (!window.confirm(t('vault.confirmDelete'))) return;
+        await window.gbSettings.vaultRemove(entry.id);
+        await refresh();
+      });
+
+      actions.append(toggle, edit, remove);
+      item.append(who, actions);
+      box.appendChild(item);
+    }
+  };
+
+  refresh();
   return node;
 }
 
@@ -643,6 +794,8 @@ const SECTIONS = [
   ['appearance', 'sun', 'settings.section.appearance', () => buildAppearance()],
   ['shields', 'shieldOn', 'settings.section.shields', () => buildShields()],
   ['data', 'trash', 'settings.section.data', () => buildData()],
+  ['translate', 'translate', 'translate.sectionTitle', () => buildTranslate()],
+  ['passwords', 'shieldOn', 'settings.section.passwords', () => buildPasswords()],
   ['downloads', 'downloads', 'settings.section.downloads', () => buildDownloads()],
   ['tools', 'play', 'settings.section.tools', () => buildTools()],
   ['tor', 'globe', 'settings.section.tor', () => buildTor()],

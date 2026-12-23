@@ -21,6 +21,11 @@ const imageSaver = require('./image-saver');
 const pickerWindow = require('./picker-window');
 const updater = require('./updater');
 const tools = require('./tools');
+const store = require('./store');
+const vault = require('./vault');
+const translate = require('./translate');
+
+let pendingLogin = null;
 
 function entryOf(event) {
   const win = BrowserWindow.fromWebContents(event.sender);
@@ -237,6 +242,241 @@ function registerAdblock() {
     const state = adblock.toggleSite(activeHost(entry));
     entry.tabs.nav('reload');
     return { ok: true, adblock: state };
+  });
+
+  handle('store:boot', () => {
+    const lang = i18n.current();
+    return {
+      ok: true,
+      lang,
+      dir: lang === 'ar' ? 'rtl' : 'ltr',
+      strings: i18n.stringsFor(lang),
+      theme: themes.payload(),
+      stats: store.stats(),
+    };
+  });
+
+  handle('store:bookmarks', () => ({
+    ok: true,
+    folders: store.folders(),
+    bookmarks: store.bookmarks(),
+    stats: store.stats(),
+  }));
+
+  handle('store:bookmark', (event, payload) => {
+    const op = String((payload && payload.op) || '');
+    if (op === 'add') return { ok: true, result: store.addBookmark(payload) };
+    if (op === 'toggle') return { ok: true, result: store.toggleBookmark(payload) };
+    if (op === 'update') return { ok: true, result: store.updateBookmark(payload.id, payload.patch || {}) };
+    if (op === 'remove') return { ok: true, result: store.removeBookmark(payload.id) };
+    if (op === 'reorder') return { ok: true, result: store.reorderBookmarks(payload.folderId, payload.ids) };
+    return { ok: false, error: 'unknown-op' };
+  });
+
+  handle('store:folder', (event, payload) => {
+    const op = String((payload && payload.op) || '');
+    if (op === 'add') return { ok: true, result: store.addFolder(payload.name) };
+    if (op === 'rename') return { ok: true, result: store.renameFolder(payload.id, payload.name) };
+    if (op === 'remove') return { ok: true, result: store.removeFolder(payload.id) };
+    if (op === 'move') return { ok: true, result: store.moveFolder(payload.id, payload.index) };
+    return { ok: false, error: 'unknown-op' };
+  });
+
+  handle('store:history', (event, payload) => {
+    const op = String((payload && payload.op) || 'list');
+    if (op === 'list') return { ok: true, entries: store.historyList(payload), stats: store.stats() };
+    if (op === 'delete') return { ok: true, result: store.historyDelete(payload.id) };
+    if (op === 'clear') return { ok: true, result: store.historyClear() };
+    if (op === 'range') return { ok: true, result: store.historyDeleteRange(payload.from, payload.to) };
+    return { ok: false, error: 'unknown-op' };
+  });
+
+  handle('store:open', (event, payload) => {
+    const entry = entryOf(event);
+    const page = payload && payload.page === 'history' ? 'gb://history/' : 'gb://bookmarks/';
+    if (entry) entry.tabs.create({ url: page, activate: true });
+    return { ok: !!entry };
+  });
+
+  handle('store:export', async () => {
+    const win = BrowserWindow.getFocusedWindow() || browserWindows.firstWindow();
+    const target = await dialog.showSaveDialog(win && !win.isDestroyed() ? win : undefined, {
+      title: i18n.t('bookmarks.exportTitle'),
+      defaultPath: 'gb-bookmarks.html',
+      filters: [{ name: 'HTML', extensions: ['html', 'htm'] }],
+    });
+    if (target.canceled || !target.filePath) return { ok: false, canceled: true };
+    try {
+      require('fs').writeFileSync(target.filePath, store.exportNetscape(), 'utf8');
+      return { ok: true, path: target.filePath };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+
+  handle('store:import', async () => {
+    const win = BrowserWindow.getFocusedWindow() || browserWindows.firstWindow();
+    const picked = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, {
+      title: i18n.t('bookmarks.importTitle'),
+      properties: ['openFile'],
+      filters: [{ name: 'HTML', extensions: ['html', 'htm'] }],
+    });
+    if (picked.canceled || !picked.filePaths || !picked.filePaths.length) return { ok: false, canceled: true };
+    try {
+      const html = require('fs').readFileSync(picked.filePaths[0], 'utf8');
+      return { ok: true, result: store.importNetscape(html) };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+
+  handle('bookmarks:menu', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    const tab = entry.tabs.active();
+    if (!tab || !/^https?:/i.test(tab.url || '')) return { ok: false, error: 'not-bookmarkable' };
+    const existing = store.findBookmark(tab.url);
+    const folders = store.folders();
+    const template = [];
+    if (existing) {
+      template.push({
+        label: i18n.t('bookmarks.removeHere'),
+        click: () => {
+          store.removeBookmark(existing.id);
+          browserWindows.broadcast('tabs:state', entry.tabs.state());
+        },
+      });
+      template.push({ type: 'separator' });
+    }
+    for (const folder of folders) {
+      template.push({
+        label: folder.name,
+        type: existing ? 'radio' : 'normal',
+        checked: !!(existing && existing.folderId === folder.id),
+        click: () => {
+          if (existing) store.updateBookmark(existing.id, { folderId: folder.id });
+          else store.addBookmark({ url: tab.url, title: tab.title, folderId: folder.id });
+          browserWindows.broadcast('tabs:state', entry.tabs.state());
+        },
+      });
+    }
+    template.push({ type: 'separator' });
+    template.push({
+      label: i18n.t('bookmarks.newFolder'),
+      click: () => {
+        const created = store.addFolder(i18n.t('bookmarks.newFolderName', { n: folders.length + 1 }));
+        if (created.ok && !existing) store.addBookmark({ url: tab.url, title: tab.title, folderId: created.folder.id });
+        browserWindows.broadcast('tabs:state', entry.tabs.state());
+      },
+    });
+    template.push({
+      label: i18n.t('bookmarks.manage'),
+      click: () => entry.tabs.create({ url: 'gb://bookmarks/', activate: true }),
+    });
+    Menu.buildFromTemplate(template).popup({ window: entry.win });
+    return { ok: true };
+  });
+
+  handle('vault:status', () => ({ ok: true, vault: vault.status() }));
+
+  handle('vault:fill', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry || entry.incognito || entry.tor) return { ok: false, error: 'private-window' };
+    const origin = vault.originOf(payload && payload.url ? payload.url : payload && payload.origin);
+    const credential = vault.match(origin);
+    if (!credential) return { ok: false, error: 'none' };
+    return { ok: true, credential: { username: credential.username, password: credential.password } };
+  });
+
+  handle('vault:submit', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry || entry.incognito || entry.tor) return { ok: false, error: 'private-window' };
+    const origin = vault.originOf(payload && payload.url ? payload.url : payload && payload.origin);
+    if (!origin || !payload || !payload.password) return { ok: false, error: 'incomplete' };
+    pendingLogin = {
+      origin,
+      url: String((payload && payload.url) || origin),
+      username: String((payload && payload.username) || ''),
+      password: String(payload.password),
+      signup: !!(payload && payload.signup),
+      at: Date.now(),
+    };
+    for (const item of browserWindows.windows.values()) {
+      if (item.win.isDestroyed()) continue;
+      browserWindows.send(item, 'vault:offer', {
+        origin,
+        username: pendingLogin.username,
+        available: vault.available(),
+        reason: vault.reason(),
+      });
+    }
+    return { ok: true };
+  });
+
+  handle('vault:save-pending', () => {
+    if (!pendingLogin) return { ok: false, error: 'nothing-pending' };
+    const result = vault.save(pendingLogin);
+    pendingLogin = null;
+    return result;
+  });
+
+  handle('vault:dismiss', () => {
+    pendingLogin = null;
+    return { ok: true };
+  });
+
+  handle('vault:list', () => ({ ok: true, vault: vault.status(), entries: vault.list() }));
+
+  handle('vault:reveal', (event, payload) => {
+    const revealed = vault.reveal(payload && payload.id);
+    return revealed ? { ok: true, entry: revealed } : { ok: false };
+  });
+
+  handle('vault:update', (event, payload) =>
+    vault.update(payload && payload.id, { username: payload && payload.username, password: payload && payload.password })
+  );
+
+  handle('vault:remove', (event, payload) => vault.remove(payload && payload.id));
+
+  handle('vault:generate', (event, payload) => ({ ok: true, password: vault.generate(payload && payload.length) }));
+
+  handle('translate:texts', async (event, payload) => {
+    const cfg = translate.config();
+    if (!cfg.enabled) return { ok: false, error: 'disabled' };
+    const target = translate.targetLang();
+    const result = await translate.translateAll(payload && payload.texts, target);
+    if (result.total && result.failures === result.total) return { ok: false, error: 'unavailable' };
+    return { ok: true, translations: result.translations, failures: result.failures, target };
+  });
+
+  handle('translate:result', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    if (payload && payload.ok === false) {
+      browserWindows.send(entry, 'translate:notice', { error: payload.error || 'unavailable' });
+    }
+    return { ok: true };
+  });
+
+  handle('translate:menu', (event) => {
+    const entry = entryOf(event);
+    const tab = entry && entry.tabs.active();
+    if (!entry || !tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false };
+    const send = (action) => {
+      try {
+        tab.webContents.send('translate:command', { action });
+      } catch (err) {
+        /* the tab may have gone */
+      }
+    };
+    const status = translate.status();
+    Menu.buildFromTemplate([
+      { label: i18n.t('translate.toLanguage', { lang: status.target }), enabled: status.enabled, click: () => send('translate') },
+      { label: i18n.t('translate.restore'), click: () => send('restore') },
+      { type: 'separator' },
+      { label: i18n.t('translate.settings'), click: () => settingsWindow.open(entry) },
+    ]).popup({ window: entry.win });
+    return { ok: true };
   });
 
   handle('tools:state', () => ({ ok: true, tools: tools.status() }));

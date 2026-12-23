@@ -14,6 +14,8 @@ const themes = require('./themes');
 
 const SRC_DIR = path.join(__dirname, '..');
 const START_DIR = path.join(SRC_DIR, 'start');
+const PAGES_DIR = path.join(SRC_DIR, 'pages');
+const PAGE_HOSTS = { start: START_DIR, bookmarks: path.join(PAGES_DIR, 'bookmarks'), history: path.join(PAGES_DIR, 'history') };
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');
 const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');
 
@@ -44,7 +46,8 @@ function inside(parent, candidate) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-function resolveTarget(pathname) {
+function resolveTarget(pathname, host) {
+  const root = PAGE_HOSTS[host || 'start'] || START_DIR;
   if (pathname === '/lang' || pathname === '/lang/') return { json: { lang: i18n.current() } };
   if (pathname === '/theme' || pathname === '/theme/') return { json: themes.payload() };
   if (pathname === '/wallpaper') {
@@ -62,16 +65,16 @@ function resolveTarget(pathname) {
     const file = path.join(LOCALES_DIR, name);
     return inside(LOCALES_DIR, file) ? { file } : null;
   }
-  const file = path.join(START_DIR, clean.replace(/^\/+/, ''));
-  return inside(START_DIR, file) ? { file } : null;
+  const file = path.join(root, clean.replace(/^\/+/, ''));
+  return inside(root, file) ? { file } : null;
 }
 
 function handle() {
   protocol.handle('gb', async (request) => {
     try {
       const url = new URL(request.url);
-      if (url.hostname !== 'start') return notFound();
-      const target = resolveTarget(decodeURIComponent(url.pathname || '/'));
+      if (!PAGE_HOSTS[url.hostname]) return notFound();
+      const target = resolveTarget(decodeURIComponent(url.pathname || '/'), url.hostname);
       if (!target) return notFound();
       if (target.json) {
         return new Response(JSON.stringify(target.json), {
