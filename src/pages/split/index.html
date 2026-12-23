@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>GB split</title>
+    <style>
+      html, body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+      }
+      #gutter {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(20, 24, 31, 0.92);
+        cursor: col-resize;
+        user-select: none;
+      }
+      #gutter::before {
+        content: '';
+        width: 2px;
+        height: 44px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.22);
+      }
+      #gutter:hover::before,
+      #gutter.dragging::before {
+        background: #34d399;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gutter" title="Drag to resize"></div>
+    <script>
+      const gutter = document.getElementById('gutter');
+      let layout = { width: 1280, left: 0 };
+      let dragging = false;
+
+      window.gbSplit.onLayout((info) => {
+        if (info) layout = info;
+      });
+
+      gutter.addEventListener('mousedown', (event) => {
+        dragging = true;
+        gutter.classList.add('dragging');
+        event.preventDefault();
+      });
+
+      window.addEventListener('mousemove', (event) => {
+        if (!dragging || !layout.width) return;
+        const ratio = (event.screenX - layout.left) / layout.width;
+        window.gbSplit.setRatio(ratio);
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        gutter.classList.remove('dragging');
+      });
+
+      window.addEventListener('dblclick', () => window.gbSplit.setRatio(0.5));
+    </script>
+  </body>
+</html>
