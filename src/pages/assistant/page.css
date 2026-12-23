@@ -1,0 +1,104 @@
+:root {
+  --bg: #12161d;
+  --surface: #171c24;
+  --surface-2: #1d232d;
+  --surface-3: #252d39;
+  --text: #e8edf4;
+  --text-muted: #93a1b3;
+  --border: #263041;
+  --accent: #34d399;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-contrast: #06231a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 13.5px/1.55 "Segoe UI", "Noto Naskh Arabic", system-ui, sans-serif;
+  overflow: hidden;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+h1 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, transform 0.14s ease;
+}
+
+button:hover { background: var(--surface-3); }
+button:active { transform: scale(0.98); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-contrast); border-color: transparent; font-weight: 600; }
+button.ghost { background: transparent; }
+button.icon { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; }
+
+section { padding: 12px; }
+section + section { border-top: 1px solid var(--border); }
+
+#setup p { margin: 0 0 10px; color: var(--text-muted); }
+
+.row { display: flex; gap: 8px; margin-bottom: 8px; }
+.row:last-child { margin-bottom: 0; }
+.row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.row button { white-space: nowrap; }
+
+#output { overflow: auto; flex: 1 1 auto; }
+.label {
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+/* Mixed Arabic/English answers: let each line pick its own direction so a
+   bullet that starts with a Latin word is not pushed to the wrong side. */
+#answer {
+  white-space: pre-wrap;
+  word-break: break-word;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+#answer.error { color: #f87171; }
+
+.note {
+  margin: auto 0 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
