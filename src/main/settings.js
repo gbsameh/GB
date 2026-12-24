@@ -105,6 +105,22 @@ const SCHEMA = {
   },
   floatingVideo: { type: 'object', fields: { alwaysOnTop: { type: 'boolean', default: true } } },
   tor: { type: 'object', fields: { enabled: { type: 'boolean', default: false } } },
+  // Virtual camera (OBS). The OBS password is stored encrypted by the OS, never
+  // as text; everything else here is an ordinary preference.
+  camera: {
+    type: 'object',
+    fields: {
+      host: { type: 'string', default: '127.0.0.1', maxLength: 128 },
+      port: { type: 'number', default: 4455, min: 1, max: 65535 },
+      passwordEnc: { type: 'string', default: '', maxLength: 4096 },
+      file: { type: 'string', default: '', maxLength: 4096 },
+      files: { type: 'stringList', default: [], maxItems: 500, maxLength: 4096 },
+      loop: { type: 'boolean', default: true },
+      fit: { type: 'enum', values: ['fit', 'fill'], default: 'fit' },
+      muted: { type: 'boolean', default: false },
+      volume: { type: 'number', default: 100, min: 0, max: 100 },
+    },
+  },
   // Pages kept aside for the restart an update needs. Written only by the
   // updater right before it restarts, and cleared when the next launch reads it.
   update: { type: 'object', fields: { restoreTabs: { type: 'stringList', default: [], maxItems: 40, maxLength: 4096 } } },

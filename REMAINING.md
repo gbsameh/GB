@@ -1,5 +1,38 @@
 # Remaining work (v1)
 
+## Added in 1.7.0: virtual camera through OBS
+
+Built and run here on Linux under Xvfb. What was proven and what was not:
+
+1. The obs-websocket v5 client (src/main/obs.js) was exercised against a stub
+   server (test/stub-obs.js) that speaks the real handshake: Hello with salt and
+   challenge, the password answer, Identified, then 16 requests - GetVersion,
+   GetSceneList, GetInputList, CreateInput, SetInputSettings, SetInputVolume,
+   SetInputMute, GetVideoSettings, GetSceneItemId, SetSceneItemTransform,
+   StartVirtualCam, GetVirtualCamStatus, GetMediaInputStatus,
+   TriggerMediaInputAction, StopVirtualCam. Wrong password, no password and no
+   server at all were checked too (obs-auth-failed, obs-auth-required,
+   obs-not-running). Run it with `node scripts/obs-client-test.js`.
+2. The page itself was driven in the running app: it renders in Arabic and
+   English, shows the OBS-not-installed card on this machine (no OBS here), and
+   its Test connection button reaches the stub through the real IPC path and
+   shows "Connected to OBS 30.1.2".
+3. Not verified here, and only a Windows machine with real OBS can confirm it:
+   that OBS Virtual Camera appears as a device, that the source plays and loops
+   in a real OBS, that fit and fill look right at the user's canvas size, that
+   StartVirtualCam succeeds on a real install, and that the installer detection
+   finds a normal OBS install path.
+4. The preview thumbnail is served from the app itself over
+   gb://camera/file?path=... with byte ranges, and only for files the user
+   actually chose for the camera. A file moved or renamed after choosing it is
+   reported as missing when Start is pressed.
+5. Password storage uses the same rule as the password manager: if the system
+   cannot encrypt (this Linux machine has no keyring), GB refuses to store it
+   and the page says so. The connection then has to be password-less or typed
+   each time.
+6. A folder playlist is sent to OBS as the source's own playlist. A single file
+   is the one-file case of the same setting.
+
 ## Added in 1.6.0: right-click menus, find in page, incremental updates
 
 Built and run here on Linux under Xvfb with xfwm4, driven with real X input

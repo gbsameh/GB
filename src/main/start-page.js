@@ -8,6 +8,7 @@ const { protocol, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { Readable } = require('stream');
 
 const i18n = require('./i18n');
 const themes = require('./themes');
@@ -27,10 +28,79 @@ const PAGE_HOSTS = {
   shields: path.join(PAGES_DIR, 'shields'),
   workspaces: path.join(PAGES_DIR, 'workspaces'),
   readlater: path.join(PAGES_DIR, 'readlater'),
+  camera: path.join(PAGES_DIR, 'camera'),
   focus: path.join(PAGES_DIR, 'focus'),
 };
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');
 const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');
+
+const VIDEO_MIME = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mkv': 'video/x-matroska',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.avi': 'video/x-msvideo',
+};
+
+// The camera page shows a still of the file the user picked. Only files the
+// user chose for the camera can be read this way, and the answer carries byte
+// ranges so the browser can show the first frame without the whole file.
+function serveCameraFile(request) {
+  let target = '';
+  try {
+    target = new URL(request.url).searchParams.get('path') || '';
+  } catch (err) {
+    return notFound();
+  }
+  if (!target) return notFound();
+  let allowed = [];
+  try {
+    const settings = require('./settings');
+    const camera = settings.get('camera') || {};
+    allowed = [String(camera.file || '')].concat(Array.isArray(camera.files) ? camera.files : []);
+  } catch (err) {
+    return notFound();
+  }
+  const resolved = path.resolve(target);
+  if (!allowed.some((item) => item && path.resolve(item) === resolved)) return notFound();
+  let stat;
+  try {
+    stat = fs.statSync(resolved);
+  } catch (err) {
+    return notFound();
+  }
+  if (!stat.isFile()) return notFound();
+  const type = VIDEO_MIME[path.extname(resolved).toLowerCase()] || 'application/octet-stream';
+  const range = request.headers.get('range');
+  if (range) {
+    const match = /bytes=(\d*)-(\d*)/.exec(range);
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+      if (start <= end && start < stat.size) {
+        const stream = fs.createReadStream(resolved, { start, end });
+        return new Response(Readable.toWeb(stream), {
+          status: 206,
+          headers: {
+            'content-type': type,
+            'content-length': String(end - start + 1),
+            'content-range': 'bytes ' + start + '-' + end + '/' + stat.size,
+            'accept-ranges': 'bytes',
+          },
+        });
+      }
+    }
+  }
+  return new Response(Readable.toWeb(fs.createReadStream(resolved)), {
+    status: 200,
+    headers: {
+      'content-type': type,
+      'content-length': String(stat.size),
+      'accept-ranges': 'bytes',
+    },
+  });
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -87,6 +157,7 @@ function handle() {
     try {
       const url = new URL(request.url);
       if (!PAGE_HOSTS[url.hostname]) return notFound();
+      if (url.hostname === 'camera' && url.pathname === '/file') return serveCameraFile(request);
       const target = resolveTarget(decodeURIComponent(url.pathname || '/'), url.hostname);
       if (!target) return notFound();
       if (target.json) {

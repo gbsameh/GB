@@ -1,0 +1,325 @@
+/* Virtual camera page. Colours come from the theme tokens the main process
+   sends with the bootstrap, so a theme change reaches this page like any other. */
+
+:root {
+  --bg: #0f1218;
+  --surface: #161b23;
+  --surface-2: #1c222c;
+  --surface-3: #242c38;
+  --text: #e8edf4;
+  --text-muted: #93a1b3;
+  --border: #263041;
+  --accent: #34d399;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-contrast: #06231a;
+  --danger: #ff7b72;
+  --warn: #f0b429;
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 "Segoe UI", "Noto Naskh Arabic", system-ui, sans-serif;
+}
+
+.wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 26px 20px 60px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+h1 {
+  font-size: 21px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+  color: var(--text);
+}
+
+.meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.meta p {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+
+.pill.live {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.pill.live::before {
+  background: #06231a;
+}
+
+.pill.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.pill.warn::before {
+  background: var(--warn);
+}
+
+.device {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.device strong {
+  color: var(--text);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+
+.card.warn {
+  border-color: rgba(240, 180, 41, 0.5);
+  background: rgba(240, 180, 41, 0.07);
+}
+
+.card.warn h2 {
+  color: var(--warn);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.row.big {
+  margin-top: 16px;
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+button.ghost {
+  background: transparent;
+}
+
+button.wide {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 15px;
+}
+
+button.danger {
+  background: var(--danger);
+  color: #2a0b09;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.source {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+#preview {
+  width: 232px;
+  height: 130px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #000;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+#preview[hidden] {
+  display: none;
+}
+
+.source-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.file {
+  margin: 0;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.error {
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.segmented button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 6px 12px;
+}
+
+.segmented button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume input {
+  width: 130px;
+}
+
+.fields {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.fields label.narrow {
+  flex: 0 0 110px;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"] {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 11px;
+  outline: 0;
+  min-width: 0;
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  margin: 18px 0 0;
+}
+
+body[dir="rtl"] .source {
+  flex-direction: row;
+}

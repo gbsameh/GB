@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; media-src 'self'; img-src 'self' data:"
+    />
+    <title>GB</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="meta">
+          <h1 id="title"></h1>
+          <p id="subtitle"></p>
+        </div>
+        <span id="state-pill" class="pill"></span>
+      </header>
+
+      <p class="device" id="device-line"></p>
+
+      <section id="install-card" class="card warn" hidden>
+        <h2 id="install-title"></h2>
+        <p id="install-body"></p>
+        <div class="row">
+          <button id="install-download" class="primary"></button>
+          <button id="install-open" hidden></button>
+          <button id="install-retry" class="ghost"></button>
+        </div>
+      </section>
+
+      <section id="ws-card" class="card warn" hidden>
+        <h2 id="ws-title"></h2>
+        <p id="ws-body"></p>
+        <div class="row">
+          <button id="ws-test" class="primary"></button>
+          <button id="ws-open" hidden></button>
+        </div>
+        <p id="ws-result" class="hint" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2 id="source-title"></h2>
+        <div class="source">
+          <video id="preview" preload="metadata" muted playsinline></video>
+          <div class="source-info">
+            <p id="source-name" class="file"></p>
+            <p id="source-count" class="hint"></p>
+            <div class="row">
+              <button id="pick-file"></button>
+              <button id="pick-folder"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="controls-title"></h2>
+        <div class="controls">
+          <button id="play-pause"></button>
+          <label class="toggle">
+            <input id="loop" type="checkbox" />
+            <span id="loop-label"></span>
+          </label>
+          <div class="segmented" role="group">
+            <button id="fit" data-mode="fit"></button>
+            <button id="fill" data-mode="fill"></button>
+          </div>
+          <button id="mute"></button>
+          <label class="volume">
+            <span id="volume-label"></span>
+            <input id="volume" type="range" min="0" max="100" step="1" />
+          </label>
+        </div>
+        <div class="row big">
+          <button id="start-stop" class="primary wide"></button>
+        </div>
+        <p id="error" class="error" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2 id="connection-title"></h2>
+        <div class="fields">
+          <label>
+            <span id="host-label"></span>
+            <input id="host" type="text" spellcheck="false" autocomplete="off" />
+          </label>
+          <label class="narrow">
+            <span id="port-label"></span>
+            <input id="port" type="number" min="1" max="65535" step="1" />
+          </label>
+          <label>
+            <span id="password-label"></span>
+            <input id="password" type="password" autocomplete="off" />
+          </label>
+        </div>
+        <div class="row">
+          <button id="save-connection" class="primary"></button>
+          <button id="test-connection"></button>
+        </div>
+        <p id="connection-hint" class="hint"></p>
+        <p id="connection-result" class="hint" hidden></p>
+      </section>
+
+      <p id="privacy" class="note"></p>
+    </div>
+    <script src="page.js"></script>
+  </body>
+</html>

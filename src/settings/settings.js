@@ -1099,6 +1099,13 @@ function buildTools() {
   note.className = 'section-hint';
   note.textContent = t('voiceNote.limit');
   node.appendChild(note);
+
+  // Virtual camera: the page itself lives in a tab, like the other internal
+  // pages, and this is the way in from here.
+  const cameraButton = button(t('settings.virtualCameraOpen'), () => window.gbSettings.openCamera());
+  node.appendChild(
+    row('settings.virtualCamera', t('settings.virtualCameraHint'), [cameraButton], 'virtual camera obs webcam video')
+  );
   return node;
 }
 

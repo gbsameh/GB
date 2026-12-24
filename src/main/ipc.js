@@ -31,6 +31,7 @@ const lock = require('./lock');
 const office = require('./office');
 const focus = require('./focus');
 const autoMinimize = require('./auto-minimize');
+const virtualCamera = require('./virtual-camera');
 
 // Reader defaults, overridable from settings.
 function readerSettings() {
@@ -1178,6 +1179,34 @@ function registerAdblock() {
   handle('update:open-page', () => {
     shell.openExternal(updater.releasesUrl()).catch(() => {});
     return { ok: true, url: updater.releasesUrl() };
+  });
+
+  // --- virtual camera (OBS) -----------------------------------------------
+  handle('camera:state', () => ({ ok: true, camera: virtualCamera.state() }));
+
+  handle('camera:test', () => virtualCamera.test());
+
+  handle('camera:start', () => virtualCamera.start());
+
+  handle('camera:stop', () => virtualCamera.stop());
+
+  handle('camera:play', () => virtualCamera.playPause());
+
+  handle('camera:update', (event, payload) => virtualCamera.update(payload || {}));
+
+  handle('camera:pick-file', (event) => virtualCamera.pickFile(entryOf(event)));
+
+  handle('camera:pick-folder', (event) => virtualCamera.pickFolder(entryOf(event)));
+
+  handle('camera:open-download', () => virtualCamera.openDownloadPage());
+
+  handle('camera:open-obs', () => virtualCamera.openObs());
+
+  handle('camera:open-page', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    entry.tabs.create({ url: 'gb://camera/', activate: true });
+    return { ok: true };
   });
 
   // --- find in page -------------------------------------------------------

@@ -50,10 +50,27 @@ if (location.protocol === 'gb:') {
     'shields:allow',
     'office:load',
     'office:open-external',
+    'camera:state',
+    'camera:test',
+    'camera:start',
+    'camera:stop',
+    'camera:play',
+    'camera:update',
+    'camera:pick-file',
+    'camera:pick-folder',
+    'camera:open-download',
+    'camera:open-obs',
   ]);
   contextBridge.exposeInMainWorld('gbStore', {
     call: (channel, payload) =>
       CHANNELS.has(channel) ? ipcRenderer.invoke(channel, payload) : Promise.reject(new Error('blocked')),
+    // Live camera state, so the page follows what OBS is doing.
+    onCamera: (callback) => {
+      if (typeof callback !== 'function') return () => {};
+      const listener = (event, snapshot) => callback(snapshot);
+      ipcRenderer.on('camera:state', listener);
+      return () => ipcRenderer.removeListener('camera:state', listener);
+    },
   });
 
   const DOWNLOAD_CHANNELS = new Set([

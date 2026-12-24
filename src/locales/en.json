@@ -230,7 +230,10 @@
     "downloadsParallel": "Parallel downloads",
     "downloadsParallelHint": "How many downloads run at once (1-5).",
     "reduceMotion": "Reduce motion",
-    "reduceMotionHint": "Turns off interface animations and transitions."
+    "reduceMotionHint": "Turns off interface animations and transitions.",
+    "virtualCamera": "Virtual camera",
+    "virtualCameraHint": "Play a video from your PC as a camera in any other app, through free OBS.",
+    "virtualCameraOpen": "Open the camera page"
   },
   "tor": {
     "label": "Tor",
@@ -734,5 +737,80 @@
     "close": "Close find",
     "none": "No matches",
     "count": "{current} of {total}"
+  },
+  "camera": {
+    "title": "Virtual camera",
+    "subtitle": "Play a video from your PC as a camera in any other app, through free OBS.",
+    "deviceLine": "Pick this device in other apps:",
+    "statusLive": "Camera is live",
+    "statusStopped": "Stopped",
+    "statusOffline": "Not connected to OBS",
+    "statusNoObs": "OBS is not installed",
+    "statusBusy": "Starting…",
+    "install": {
+      "title": "OBS is not installed on this PC",
+      "body": "GB uses OBS to create the camera, and OBS is free and open source. Download and install it, then come back to this page and press Check again. No account and no payment is involved.",
+      "button": "Open the OBS download page",
+      "retry": "Check again"
+    },
+    "ws": {
+      "title": "OBS is installed but its WebSocket server is off",
+      "body": "Open OBS, then in the Tools menu choose WebSocket Server Settings, tick Enable WebSocket server, and press OK. The default port is 4455. Then press Test connection.",
+      "bodyPassword": "Could not reach the WebSocket server. Check that OBS is running, that the server is enabled under Tools, WebSocket Server Settings, and that the password here matches the one in OBS.",
+      "test": "Test connection",
+      "testing": "Testing…",
+      "ok": "Connected to OBS.",
+      "open": "Open OBS"
+    },
+    "source": {
+      "title": "Video file",
+      "none": "No file chosen yet",
+      "single": "One file",
+      "count": "{count} files, played in order",
+      "chooseFile": "Choose a video…",
+      "chooseFolder": "Choose a folder…"
+    },
+    "controls": {
+      "title": "Controls",
+      "play": "Play",
+      "pause": "Pause",
+      "loop": "Loop",
+      "fit": "Fit",
+      "fill": "Fill",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "volume": "Volume",
+      "start": "Start the camera",
+      "stop": "Stop the camera"
+    },
+    "connection": {
+      "title": "OBS connection",
+      "host": "Host",
+      "port": "Port",
+      "password": "Password",
+      "passwordSet": "Saved",
+      "save": "Save",
+      "test": "Test connection",
+      "saved": "Connection settings saved.",
+      "testOk": "Connected to OBS {version}.",
+      "testOkPlain": "Connected to OBS.",
+      "hint": "The OBS password is stored encrypted with the system key, never as text in a file.",
+      "noEncryption": "The system's encryption is not available here, so GB will not store the password. Leave it empty if your OBS server has no password."
+    },
+    "privacy": "Everything is local: the video comes from this PC, the connection goes to OBS on 127.0.0.1, and nothing is uploaded anywhere.",
+    "err": {
+      "generic": "That did not work",
+      "obs-not-running": "OBS is not running. Open OBS and try again.",
+      "obs-auth-failed": "The OBS password is wrong. Check it in Tools, WebSocket Server Settings.",
+      "obs-auth-required": "The OBS server asks for a password and none was given.",
+      "obs-timeout": "OBS did not answer in time.",
+      "obs-closed": "The connection to OBS dropped.",
+      "obs-refused": "The OBS server refused the connection. Make sure the WebSocket server is enabled.",
+      "obs-not-installed": "OBS is not installed on this PC.",
+      "camera-no-file": "Choose a video file first.",
+      "camera-file-missing": "That video file is no longer where it was.",
+      "camera-folder-empty": "There are no video files in that folder.",
+      "obs-no-scene": "There is no scene in OBS."
+    }
   }
 }
