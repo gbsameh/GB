@@ -427,6 +427,100 @@ if (document.readyState === 'loading') {
   boot();
 }
 
+/* ---------- audio ----------
+ * Chromium gives a tab one audio switch, mute. The mixer's per-tab and master
+ * volumes are applied here, by scaling each media element's volume, kept apart
+ * from the page's own value so a site that sets its own volume keeps working.
+ */
+
+const audioState = { gain: 1, normalize: false };
+const pageVolume = new WeakMap();
+const appliedVolume = new WeakMap();
+const routed = new WeakSet();
+let audioContext = null;
+
+function clampVolume(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 1;
+  return Math.max(0, Math.min(1, number));
+}
+
+function applyVolume(element) {
+  if (!element || (element.tagName !== 'VIDEO' && element.tagName !== 'AUDIO')) return;
+  const applied = appliedVolume.get(element);
+  const current = clampVolume(element.volume);
+  // A value we did not write is the page setting its own volume: remember it.
+  if (applied === undefined || Math.abs(current - applied) > 0.001) pageVolume.set(element, current);
+  const base = pageVolume.has(element) ? pageVolume.get(element) : 1;
+  const next = clampVolume(base * audioState.gain);
+  appliedVolume.set(element, next);
+  if (Math.abs(current - next) > 0.001) element.volume = next;
+}
+
+function applyVolumeEverywhere() {
+  for (const element of document.querySelectorAll('video,audio')) applyVolume(element);
+}
+
+// Routing a media element through WebAudio makes it audible again only when the
+// element's source is same-origin or sends CORS headers. Routing anything else
+// would silence it, so those elements are left exactly as they are.
+function canRoute(element) {
+  try {
+    const source = element.currentSrc || element.src || '';
+    if (!source) return false;
+    const url = new URL(source, location.href);
+    if (url.protocol === 'blob:' || url.protocol === 'data:') return true;
+    if (url.origin === location.origin) return true;
+    return element.crossOrigin === 'anonymous' || element.crossOrigin === 'use-credentials';
+  } catch (err) {
+    return false;
+  }
+}
+
+function enableNormalization() {
+  for (const element of document.querySelectorAll('video,audio')) {
+    if (routed.has(element) || !canRoute(element)) continue;
+    try {
+      if (!audioContext) audioContext = new AudioContext();
+      const source = audioContext.createMediaElementSource(element);
+      const compressor = audioContext.createDynamicsCompressor();
+      compressor.threshold.value = -24;
+      compressor.knee.value = 12;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.01;
+      compressor.release.value = 0.25;
+      source.connect(compressor).connect(audioContext.destination);
+      routed.add(element);
+    } catch (err) {
+      /* leave the element untouched rather than risk silencing it */
+    }
+  }
+}
+
+ipcRenderer.on('audio:gain', (event, payload) => {
+  audioState.gain = clampVolume(payload && typeof payload.gain === 'number' ? payload.gain : 1);
+  audioState.normalize = !!(payload && payload.normalize);
+  applyVolumeEverywhere();
+  if (audioState.normalize) enableNormalization();
+});
+
+document.addEventListener('volumechange', (event) => applyVolume(event.target), true);
+
+function startAudioWatch() {
+  applyVolumeEverywhere();
+  try {
+    new MutationObserver(() => applyVolumeEverywhere()).observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+    });
+  } catch (err) {
+    /* no observer: the volume still applies to elements that exist now */
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startAudioWatch, { once: true });
+else startAudioWatch();
+
 /* ---------- saved logins ----------
  * Finds password fields on this page, asks the main process to fill them when a
  * login was saved for this exact origin, and offers to save what the user typed

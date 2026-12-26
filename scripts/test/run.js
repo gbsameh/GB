@@ -18,6 +18,7 @@ const CHECKS = [
   'settings',
   'store',
   'focus',
+  'audio',
 ];
 
 function main() {

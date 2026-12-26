@@ -221,6 +221,110 @@ function installStripWheel() {
   );
 }
 
+/* ---------- audio mixer ---------- */
+
+// One row per tab: jump to it, mute it, set its level. The master level and the
+// normalization toggle sit above. Everything is remembered per site by the main
+// process, so this panel only shows and sends.
+
+function mixerRow(tab) {
+  const row = document.createElement('div');
+  row.className = 'mixer-row' + (tab.active ? ' is-active' : '') + (tab.audible ? ' is-audible' : '');
+  row.dataset.tabId = String(tab.id);
+
+  const jump = document.createElement('button');
+  jump.type = 'button';
+  jump.className = 'mixer-jump';
+  jump.title = t('audio.jump');
+  if (tab.favicon) {
+    const image = document.createElement('img');
+    image.className = 'favicon';
+    image.src = tab.favicon;
+    jump.appendChild(image);
+  }
+  const label = document.createElement('span');
+  label.className = 'mixer-title';
+  label.textContent = tab.title || tab.host || t('tabs.untitled');
+  jump.appendChild(label);
+  jump.addEventListener('click', async () => {
+    await window.gb.tabs.activate(tab.id);
+    renderMixer();
+  });
+  row.appendChild(jump);
+
+  const mute = document.createElement('button');
+  mute.type = 'button';
+  mute.className = 'icon-btn mixer-mute' + (tab.muted ? ' is-muted' : '');
+  mute.title = t(tab.muted ? 'audio.unmute' : 'audio.mute');
+  mute.innerHTML = window.GBIcons.markup(tab.muted ? 'volumeOff' : 'volume', { size: 15, stroke: 2 });
+  mute.addEventListener('click', async () => {
+    await window.gb.audio.toggleMute(tab.id);
+    renderMixer();
+  });
+  row.appendChild(mute);
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '100';
+  slider.step = '1';
+  slider.className = 'mixer-slider';
+  slider.value = String(Math.round((tab.muted ? 0 : tab.volume) * 100));
+  slider.title = t('audio.level');
+  slider.addEventListener('change', async () => {
+    await window.gb.audio.setTab({ tabId: tab.id, volume: Number(slider.value) / 100, muted: Number(slider.value) === 0 });
+    renderMixer();
+  });
+  row.appendChild(slider);
+  return row;
+}
+
+let mixerBusy = false;
+
+async function renderMixer() {
+  const panel = el('audio-panel');
+  if (!panel || panel.hidden || mixerBusy) return;
+  mixerBusy = true;
+  try {
+    const result = await window.gb.audio.list();
+    if (!result || !result.ok) return;
+    el('audio-master').value = String(Math.round(result.master * 100));
+    el('audio-master-value').textContent = Math.round(result.master * 100) + '%';
+    el('audio-normalize').checked = result.normalize === true;
+    const list = el('audio-tabs');
+    list.textContent = '';
+    const tabs = result.tabs.slice().sort((a, b) => Number(b.audible) - Number(a.audible) || a.id - b.id);
+    el('audio-empty').hidden = tabs.length > 0;
+    for (const tab of tabs) list.appendChild(mixerRow(tab));
+  } finally {
+    mixerBusy = false;
+  }
+}
+
+function installMixer() {
+  const toggle = el('audio-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('audio'));
+
+  const master = el('audio-master');
+  if (master) {
+    master.addEventListener('input', () => {
+      el('audio-master-value').textContent = master.value + '%';
+    });
+    master.addEventListener('change', async () => {
+      await window.gb.audio.setMaster(Number(master.value) / 100);
+      renderMixer();
+    });
+  }
+
+  const normalize = el('audio-normalize');
+  if (normalize) {
+    normalize.addEventListener('change', async () => {
+      await window.gb.audio.setNormalize(normalize.checked === true);
+      renderMixer();
+    });
+  }
+}
+
 /* ---------- toolbar ---------- */
 
 function updateToolbar() {
@@ -646,11 +750,12 @@ function handleDownloadEvent(data) {
 }
 
 function openPanel(name) {
-  const panels = { downloads: el('downloads-panel'), settings: el('settings-panel') };
+  const panels = { downloads: el('downloads-panel'), settings: el('settings-panel'), audio: el('audio-panel') };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
     node.hidden = key !== name ? true : node.hidden ? false : true;
   }
+  if (name === 'audio' && el('audio-panel') && !el('audio-panel').hidden) renderMixer();
 }
 
 /* ---------- state from main ---------- */
@@ -678,6 +783,7 @@ function applyTabsState(payload) {
   renderAdblockControls();
   renderSidebar();
   revealActiveTab();
+  if (el('audio-panel') && !el('audio-panel').hidden) renderMixer();
 }
 
 /* ---------- vertical tab sidebar ----------
@@ -1083,6 +1189,9 @@ function wire() {
     window.gb.downloads.start('best');
   });
   el('downloads-toggle').addEventListener('click', () => openPanel('downloads'));
+  installMixer();
+  if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
+  if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());
   el('images-toggle').addEventListener('click', async () => {
     const result = await window.gb.images.pick();

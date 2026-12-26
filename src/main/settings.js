@@ -88,6 +88,16 @@ const SCHEMA = {
       sidebarWidth: { type: 'number', default: 260, min: 200, max: 480 },
     },
   },
+  // The audio mixer: one master level, an optional normalization toggle, and a
+  // level remembered per site (0 means muted for that site).
+  audio: {
+    type: 'object',
+    fields: {
+      master: { type: 'number', default: 1, min: 0, max: 1 },
+      normalize: { type: 'boolean', default: false },
+      sites: { type: 'plain', default: {}, maxEntries: 300 },
+    },
+  },
   shields: { type: 'object', fields: SHIELD_FIELDS },
   siteOverrides: { type: 'map', default: {}, maxEntries: 400 },
   downloads: {

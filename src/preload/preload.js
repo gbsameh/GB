@@ -155,6 +155,16 @@ contextBridge.exposeInMainWorld('gb', {
     manager: () => invoke('downloads:manager'),
   },
 
+  audio: {
+    state: (tabId) => invoke('audio:state', { tabId }),
+    list: () => invoke('audio:list'),
+    setTab: (payload) => invoke('audio:set-tab', payload || {}),
+    toggleMute: (tabId) => invoke('audio:toggle-mute', { tabId }),
+    setMaster: (volume) => invoke('audio:set-master', { volume }),
+    setNormalize: (enabled) => invoke('audio:set-normalize', { enabled }),
+    forgetSite: (host) => invoke('audio:forget-site', { host }),
+  },
+
   video: {
     float: () => invoke('video:float'),
     nativePip: () => invoke('video:native-pip'),
@@ -179,6 +189,8 @@ contextBridge.exposeInMainWorld('gb', {
     vaultOffer: subscribe('vault:offer'),
     translateNotice: subscribe('translate:notice'),
     findOpen: subscribe('find:open'),
+    audioOpen: subscribe('audio:open'),
+    audioChanged: subscribe('audio:changed'),
     findResult: subscribe('find:result'),
   },
 });

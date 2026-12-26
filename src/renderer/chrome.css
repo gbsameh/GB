@@ -995,6 +995,107 @@ html.reduce-motion *::after {
   transform: none !important;
 }
 
+/* ---------- audio mixer ---------- */
+
+.mixer-panel {
+  gap: var(--space-3);
+}
+
+.mixer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 260px;
+  overflow: auto;
+}
+
+.mixer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 7px;
+}
+
+.mixer-row.is-active {
+  background: var(--surface-2);
+}
+
+.mixer-row.is-audible .mixer-title {
+  color: var(--text);
+}
+
+.mixer-jump {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: start;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mixer-jump .favicon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+
+.mixer-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-2);
+}
+
+.mixer-mute {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 6px;
+}
+
+.mixer-mute.is-muted {
+  color: var(--danger);
+}
+
+.mixer-slider {
+  flex: 0 0 96px;
+  width: 96px;
+  accent-color: var(--accent);
+}
+
+.panel-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--font-2);
+}
+
+.panel-check input {
+  accent-color: var(--accent);
+}
+
+.panel-hint {
+  color: var(--text-muted);
+  font-size: var(--font-1);
+}
+
+.panel-value {
+  min-width: 40px;
+  text-align: end;
+  color: var(--text-muted);
+  font-size: var(--font-2);
+}
+
 /* ---------- vertical tab sidebar ----------
    It lives in the gutter the page views step away from, so it never overlaps a
    page and never competes with the horizontal strip: both read the same order. */

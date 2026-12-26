@@ -6,6 +6,7 @@
 module.exports = [
   require('./app'),
   require('./assistant'),
+  require('./audio'),
   require('./auto-minimize'),
   require('./bookmarks'),
   require('./camera'),

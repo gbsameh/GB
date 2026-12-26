@@ -782,6 +782,14 @@ TabManager.prototype.wake = function wake(tab) {
 };
 
 const originalCreate = TabManager.prototype.create;
+// The page of one tab, for the modules that act on a tab they did not open
+// (the audio mixer, for one). Null when the tab is gone or asleep.
+TabManager.prototype.contentsOf = function contentsOf(id) {
+  const tab = this.tabs.get(Number(id));
+  if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return null;
+  return tab.webContents;
+};
+
 TabManager.prototype.create = function create(options) {
   const tab = originalCreate.call(this, options);
   if (tab) tab.lastActiveAt = Date.now();

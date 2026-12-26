@@ -21,6 +21,8 @@ function actionFor(input) {
   if (ctrl && shift && key === 'n') return 'new-private';
   if (ctrl && !shift && key === 'l') return 'focus-address';
   if (ctrl && !shift && key === 'f') return 'find';
+  if (ctrl && !shift && key === 'm') return 'mute-tab';
+  if (ctrl && shift && key === 'm') return 'audio-mixer';
   if (ctrl && !shift && key === 'r') return 'reload';
   if (ctrl && shift && key === 'r') return 'reload-hard';
   if (key === 'f5') return 'reload';

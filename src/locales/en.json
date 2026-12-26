@@ -876,5 +876,16 @@
     "empty": "No tabs yet.",
     "noMatch": "No tab matches that search.",
     "groupCount": "{count} tabs"
+  },
+  "audio": {
+    "title": "Audio mixer",
+    "master": "Master volume",
+    "normalize": "Even out the volume",
+    "normalizeHint": "Applies only to media GB can route safely. Other players are left exactly as they are.",
+    "empty": "No tabs open.",
+    "jump": "Go to this tab",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "level": "Tab volume"
   }
 }

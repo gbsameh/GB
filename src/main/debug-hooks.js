@@ -18,21 +18,30 @@ const tools = require('./tools');
 
 async function run(entry) {
   const shotBase = process.env.GB_SHOT;
+  entry.win.webContents.on('console-message', (...args) => {
+    console.log('[cc]', JSON.stringify(args.map((a) => (typeof a === 'object' ? a : String(a)))).slice(0, 600));
+  });
   const targetUrl = process.env.GB_URL;
   setTimeout(async () => {
     try {
+      if (targetUrl) {
+        const active = entry.tabs.active();
+        if (active) entry.tabs.load(active, targetUrl);
+        await new Promise((resolve) => setTimeout(resolve, 7000));
+      }
       if (process.env.GB_EVAL) {
         // Drive the UI from a test without aiming a mouse: run this code in the
         // chrome window, wait for it to settle, and photograph the result.
+        console.log('[eval-src]', JSON.stringify(process.env.GB_EVAL));
         const value = await entry.win.webContents.executeJavaScript(String(process.env.GB_EVAL), true);
         console.log('[eval]', JSON.stringify(value));
         await new Promise((resolve) => setTimeout(resolve, 1500));
         await debug.capture(entry.win.webContents, shotBase + '-eval.png');
       }
-      if (targetUrl) {
-        const active = entry.tabs.active();
-        if (active) entry.tabs.load(active, targetUrl);
-        await new Promise((resolve) => setTimeout(resolve, 7000));
+      if (process.env.GB_EVAL_TAB) {
+        const tab = entry.tabs.active();
+        const value = tab ? await tab.webContents.executeJavaScript(String(process.env.GB_EVAL_TAB), true) : 'no-tab';
+        console.log('[eval-tab]', JSON.stringify(value));
       }
       if (process.env.GB_IDLE_REAL_TEST) {
         // The same feature with the real clock: one minute, nothing forced.

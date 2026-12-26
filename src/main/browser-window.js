@@ -139,6 +139,18 @@ function handleShortcut(entry, action) {
     case 'find':
       send(entry, 'find:open');
       break;
+    case 'mute-tab': {
+      const tab = entry.tabs.active();
+      const contents = tab ? entry.tabs.contentsOf(tab.id) : null;
+      if (contents) {
+        require('./audio').toggleMuted(contents);
+        send(entry, 'audio:changed');
+      }
+      break;
+    }
+    case 'audio-mixer':
+      send(entry, 'audio:open');
+      break;
     case 'close-tab':
       tabs.closeActive();
       break;
