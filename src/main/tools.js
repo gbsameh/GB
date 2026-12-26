@@ -1,6 +1,6 @@
 'use strict';
 
-// Tool bootstrap: yt-dlp, ffmpeg and ffprobe, fetched once from their official
+// Tool bootstrap: yt-dlp and ffmpeg, fetched when a download needs them from their official
 // publishers into the app's user-data folder and verified before use.
 //
 // Why user data and not the app folder: an installed GB lives in Program Files,
@@ -12,7 +12,6 @@
 // Sources (both publish checksums next to the file):
 //   yt-dlp.exe   github.com/yt-dlp/yt-dlp releases + SHA2-256SUMS
 //   ffmpeg.exe   github.com/BtbN/FFmpeg-Builds release "latest", the stable 8.1
-//   ffprobe.exe  Windows 64-bit GPL build, checksums in checksums.sha256
 
 const { app } = require('electron');
 const { spawn } = require('child_process');
@@ -49,10 +48,9 @@ const FFMPEG = {
   zip: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-gpl-8.1.zip',
   sums: 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256',
   asset: 'ffmpeg-n8.1-latest-win64-gpl-8.1.zip',
-  entries: [
-    { file: 'ffmpeg' + EXE, match: /\/bin\/ffmpeg\.exe$/, minBytes: 20 * 1024 * 1024 },
-    { file: 'ffprobe' + EXE, match: /\/bin\/ffprobe\.exe$/, minBytes: 20 * 1024 * 1024 },
-  ],
+  // Only ffmpeg is extracted. The zip also carries ffprobe, which GB never runs:
+  // extracting it cost 160 MB of disk for nothing.
+  entries: [{ file: 'ffmpeg' + EXE, match: /\/bin\/ffmpeg\.exe$/, minBytes: 20 * 1024 * 1024 }],
 };
 
 const state = {
@@ -64,7 +62,6 @@ const state = {
   error: '',
   ytdlp: '',
   ffmpeg: '',
-  ffprobe: '',
   versions: { ytdlp: '', ffmpeg: '' },
 };
 
@@ -125,7 +122,6 @@ function resolve(name) {
 function refreshPaths() {
   state.ytdlp = resolve('yt-dlp');
   state.ffmpeg = resolve('ffmpeg');
-  state.ffprobe = resolve('ffprobe');
   if (manualPath('yt-dlp') || manualPath('ffmpeg')) state.source = 'manual';
   else if (state.ytdlp || state.ffmpeg) state.source = 'tools';
   else state.source = '';
@@ -134,7 +130,6 @@ function refreshPaths() {
   state.missing = [];
   if (!state.ytdlp) state.missing.push('yt-dlp');
   if (!state.ffmpeg) state.missing.push('ffmpeg');
-  if (!state.ffprobe) state.missing.push('ffprobe');
 }
 
 function status() {

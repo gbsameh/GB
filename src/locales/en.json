@@ -898,5 +898,16 @@
     "presetSharp": "Sharper",
     "prefer": "Ask the site for the best quality it has",
     "ceiling": "GB plays what the site sends. If a site caps a video at 720p, nothing in the browser can make it 1080p. What GB does: asks the site for the best stream it offers, and improves how the picture looks on screen. The enhancement changes the look, it does not add detail that is not there."
+  },
+  "footprint": {
+    "title": "Memory and disk",
+    "memory": "Memory",
+    "disk": "Profile size",
+    "caches": "Caches",
+    "clear": "Clear the caches",
+    "freed": "Freed {size}.",
+    "noCaches": "No caches.",
+    "processes": "processes",
+    "note": "These numbers come from GB's own processes, not from anything else on the machine. GB cannot go below what the engine itself costs: one process for the window, one per site, one for drawing. Cleared caches rebuild themselves; bookmarks, history, settings, saved tabs and the download tools are never touched."
   }
 }

@@ -23,6 +23,9 @@ Run every line before a zip. A release is only done when all of it passes.
 - [ ] Ctrl+N opens a second window; its sidebar state is its own.
 - [ ] Open every `gb://` page in a tab and confirm no renderer error appears in
       the log (`test/pages-smoke.sh`).
+- [ ] Memory panel: the numbers are sane (memory matches the process list, profile
+      size matches the folder), and clearing the caches frees something without
+      removing bookmarks or settings.
 - [ ] Audio mixer: open the panel, set a tab's level and confirm the page's own
       media element takes the new volume, mute and unmute it, and confirm the
       level comes back on a fresh launch for the same site.

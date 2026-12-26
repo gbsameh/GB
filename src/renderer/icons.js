@@ -146,6 +146,10 @@
       outline:
         '<path d="M12 4.2v8.2"/><path d="M8.7 9.1 12 12.4l3.3-3.3"/><path d="M5.4 16.2h13.2"/><path d="M5.4 19.2h13.2"/>',
     },
+    chip: {
+      outline:
+        '<rect x="7" y="7" width="10" height="10" rx="1.6"/><path d="M10 7V4.6M14 7V4.6M10 19.4V17M14 19.4V17M7 10H4.6M7 14H4.6M19.4 10H17M19.4 14H17"/>',
+    },
     gauge: {
       outline:
         '<path d="M4.4 16.4a8 8 0 1 1 15.2 0"/><path d="M12 16.2l3.4-4.6"/><circle cx="12" cy="16.6" r="1.1"/>',

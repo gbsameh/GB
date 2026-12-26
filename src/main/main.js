@@ -30,6 +30,21 @@ app.commandLine.appendSwitch('ignore-gpu-blocklist');
 // The floating window plays videos the user already started, so let them start.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
+// Memory and disk: turn off Chromium subsystems GB does not use (its own
+// translator, Cast, autofill), and cap the caches so a long-lived profile
+// cannot grow without a ceiling. The caps are generous enough that a page GB
+// has visited is still served from disk on the next visit.
+app.commandLine.appendSwitch('disable-features', [
+  'Translate',
+  'MediaRouter',
+  'OptimizationHints',
+  'InterestFeedContentSuggestions',
+  'AutofillServerCommunication',
+  'CalculateNativeWinOcclusion',
+].join(','));
+app.commandLine.appendSwitch('disk-cache-size', String(128 * 1024 * 1024));
+app.commandLine.appendSwitch('media-cache-size', String(64 * 1024 * 1024));
+
 startPage.registerScheme();
 
 const gotLock = app.requestSingleInstanceLock();
@@ -110,13 +125,10 @@ if (!gotLock) {
       console.error('[updater] could not start', err && err.message);
     }
 
-    // Tools: fetch yt-dlp/ffmpeg in the background if they are missing, and
-    // refresh an aging yt-dlp. The chrome shows one small progress line.
+    // Tools: nothing is fetched at launch. yt-dlp and ffmpeg are only needed to
+    // download a video, so the first download asks for them; until then GB keeps
+    // about 185 MB of disk to itself that it does not use.
     tools.onChange((info) => browserWindows.broadcast('tools:state', info));
-    tools
-      .ensure()
-      .then(() => tools.refreshIfStale())
-      .catch((err) => console.error('[tools] bootstrap failed', err && err.message));
 
     // Building the filter engine takes a moment; do it after the first paint.
     adblock

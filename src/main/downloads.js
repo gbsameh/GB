@@ -164,8 +164,9 @@ function start(options, onEvent) {
   if (!ytdlp) missing.push('yt-dlp' + EXE);
   if (!ffmpeg) missing.push('ffmpeg' + EXE);
   if (missing.length) {
-    // The bootstrap may still be fetching them: tell the caller to wait, not
-    // to look for a bin folder.
+    // First use: start the fetch now, and tell the caller to wait rather than to
+    // go looking for a bin folder. Nothing is downloaded until a download asks.
+    tools.ensure().catch((err) => console.error('[tools] fetch failed', err && err.message));
     const toolsState = tools.status();
     return {
       ok: false,

@@ -63,6 +63,9 @@ the actual work and are required by the features that need them.
 | `adblock.js`, `cosmetic.js`, `filter-lists.js` | the filter engine and its lists |
 | `downloads.js`, `download-queue.js` | downloads and the queue |
 | `vault.js`, `lock.js`, `tor.js`, `focus.js`, `translate.js` | the feature's own engine |
+| `audio.js` | per-tab volume and mute, the master level, the level remembered per site |
+| `video-quality.js` | display presets and the connection hint; the source rule lives in the tab preload |
+| `footprint.js` | measured memory and disk, and clearing the caches that rebuild |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -111,6 +114,15 @@ the actual work and are required by the features that need them.
 
 Electron-bound features are covered by their channel wiring plus the launch and
 layout checks in `RELEASE-CHECKLIST.md`, which need a real window.
+
+## What GB costs
+
+The profile holds the browser's own data (bookmarks, history, settings, saved
+tabs, read later) in `store.json` and `settings.json`, and nothing else large.
+The download tools (`tools/`) are fetched the first time a download needs them,
+not at launch. Chromium's caches are capped (128 MB disk, 64 MB media) and can be
+cleared from the memory panel without touching anything the user keeps. The
+memory panel reports GB's own processes, from Electron's metrics.
 
 ## Known weak spots
 

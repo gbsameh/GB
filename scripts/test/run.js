@@ -20,9 +20,10 @@ const CHECKS = [
   'focus',
   'audio',
   'quality',
+  'footprint',
 ];
 
-function main() {
+async function main() {
   const only = process.argv.slice(2).filter((a) => !a.startsWith('-'));
   let failures = 0;
   let passes = 0;
@@ -33,7 +34,7 @@ function main() {
     const check = require(path.join(__dirname, 'checks', name));
     let results;
     try {
-      results = check.run(harness);
+      results = await check.run(harness);
     } catch (err) {
       console.log('FAIL ' + name + ' - ' + (err && err.message ? err.message : err));
       failures += 1;

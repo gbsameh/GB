@@ -325,6 +325,44 @@ function installMixer() {
   }
 }
 
+/* ---------- memory and disk ---------- */
+
+// What GB costs, measured from Electron's own numbers, and the one button that
+// gives disk back: the caches that rebuild themselves.
+
+function sizeText(value) {
+  const number = Number(value) || 0;
+  if (number >= 1024) return (Math.round((number / 1024) * 10) / 10) + ' GB';
+  return (Math.round(number * 10) / 10) + ' MB';
+}
+
+async function renderFootprint() {
+  const result = await window.gb.footprint.state();
+  if (!result || !result.ok) return;
+  const data = result.footprint;
+  el('footprint-memory').textContent = sizeText(data.memory.totalMb) + ' · ' + data.memory.processes + ' ' + t('footprint.processes');
+  el('footprint-disk').textContent = sizeText(data.disk.totalMb);
+  const parts = Object.entries(data.disk.caches || {}).map(([name, size]) => name + ' ' + sizeText(size));
+  el('footprint-caches').textContent = parts.length ? parts.join(' · ') : t('footprint.noCaches');
+}
+
+function installFootprint() {
+  const toggle = el('footprint-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('footprint'));
+  const trim = el('footprint-trim');
+  if (trim) {
+    trim.addEventListener('click', async () => {
+      trim.disabled = true;
+      const result = await window.gb.footprint.trim();
+      trim.disabled = false;
+      if (result && result.ok) {
+        el('footprint-freed').textContent = t('footprint.freed').replace('{size}', sizeText(result.result.freedMb));
+        renderFootprint();
+      }
+    });
+  }
+}
+
 /* ---------- video quality ---------- */
 
 // The presets and the "ask for the best stream" switch. The ceiling line under
@@ -802,6 +840,7 @@ function openPanel(name) {
     settings: el('settings-panel'),
     audio: el('audio-panel'),
     quality: el('quality-panel'),
+    footprint: el('footprint-panel'),
   };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
@@ -809,6 +848,7 @@ function openPanel(name) {
   }
   if (name === 'audio' && el('audio-panel') && !el('audio-panel').hidden) renderMixer();
   if (name === 'quality' && el('quality-panel') && !el('quality-panel').hidden) renderQuality();
+  if (name === 'footprint' && el('footprint-panel') && !el('footprint-panel').hidden) renderFootprint();
 }
 
 /* ---------- state from main ---------- */
@@ -1244,6 +1284,7 @@ function wire() {
   el('downloads-toggle').addEventListener('click', () => openPanel('downloads'));
   installMixer();
   installQuality();
+  installFootprint();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());

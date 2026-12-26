@@ -14,6 +14,7 @@ module.exports = [
   require('./downloads'),
   require('./find'),
   require('./focus'),
+  require('./footprint'),
   require('./images'),
   require('./import'),
   require('./lock'),

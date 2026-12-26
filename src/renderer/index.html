@@ -72,6 +72,7 @@
             <button id="downloads-toggle" data-icon="downloads" class="icon-btn" data-i18n-title="downloads.title" aria-label="downloads"></button>
             <span id="download-count" class="pill" hidden></span>
           </span>
+          <button id="footprint-toggle" class="icon-btn" data-icon="chip" data-i18n-title="footprint.title" aria-label="memory and disk"></button>
           <button id="quality-toggle" class="icon-btn" data-icon="gauge" data-i18n-title="quality.title" aria-label="video quality"></button>
           <button id="audio-toggle" class="icon-btn" data-icon="volume" data-i18n-title="audio.title" aria-label="audio mixer"></button>
           <button id="workspaces-toggle" class="icon-btn" data-icon="grid" data-i18n-title="workspaces.title" aria-label="workspaces"></button>
@@ -170,6 +171,25 @@
         <div class="panel-row">
           <span id="tor-legal" class="hint legal"></span>
         </div>
+      </section>
+      <section id="footprint-panel" class="panel footprint-panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="footprint.memory"></span>
+          <span id="footprint-memory" class="panel-value">-</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="footprint.disk"></span>
+          <span id="footprint-disk" class="panel-value">-</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="footprint.caches"></span>
+          <span id="footprint-caches" class="panel-value">-</span>
+        </div>
+        <div class="panel-row">
+          <button id="footprint-trim" class="link-btn" data-i18n="footprint.clear"></button>
+          <span id="footprint-freed" class="panel-hint"></span>
+        </div>
+        <p class="panel-hint" data-i18n="footprint.note"></p>
       </section>
       <section id="quality-panel" class="panel quality-panel" hidden>
         <div class="panel-row">
