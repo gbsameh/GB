@@ -149,6 +149,22 @@ function bootstrapFor(entry) {
   };
 }
 
+// Two constants that went missing when this file was split out of ipc.js in
+// 1.9.0. Their absence did not show up at load: it threw the first time the
+// settings screen asked for its payload and the first time a download picked
+// its source, which is why the settings screen showed an error instead of the
+// panels and the download button did nothing on a page with media on it.
+const YOUTUBE_HOST_RE = /(^|[.])+(youtube[.]com|youtu[.]be|youtube-nocookie[.]com)$/i;
+
+const LICENSES = [
+  { name: 'Electron', license: 'MIT' },
+  { name: '@ghostery/adblocker-electron', license: 'MPL-2.0' },
+  { name: 'EasyList (bundled filter list)', license: 'CC BY-SA 3.0 / GPLv3' },
+  { name: 'EasyPrivacy (bundled filter list)', license: 'GPLv3 / CC BY-SA 3.0' },
+  { name: 'yt-dlp (downloaded on first run, not bundled)', license: 'Unlicense' },
+  { name: 'FFmpeg (downloaded on first run, not bundled)', license: 'LGPL-2.1+ / GPLv2+' },
+];
+
 function chooseSource(entry) {
   const tab = entry.tabs.active();
   const pageUrl = tab ? tab.url : '';

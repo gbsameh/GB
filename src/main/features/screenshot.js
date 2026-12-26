@@ -13,11 +13,7 @@ function register(ctx) {
   handle('shot:start', (event, payload) => {
     const entry = entryOf(event);
     if (!entry) return { ok: false, error: 'no-window' };
-    // Two shapes for now: the visible page, or a chosen part of it. The whole
-    // page was attempted and pulled: every capture taken after the window was
-    // grown came back blank on the test display, and an untested path that can
-    // hand back a white sheet is worse than not offering it.
-    const mode = payload && payload.mode === 'area' ? 'area' : 'visible';
+    const mode = payload && payload.mode === 'full' ? 'full' : payload && payload.mode === 'area' ? 'area' : 'visible';
     return screenshot.start(entry, mode);
   });
 

@@ -140,8 +140,11 @@ function redraw(extra) {
 }
 
 function fitBoard(width, height) {
-  board.width = Math.max(1, Math.round(width));
-  board.height = Math.max(1, Math.round(height));
+  const wide = Math.max(1, Math.round(width));
+  const tall = Math.max(1, Math.round(height));
+  // Setting width or height clears the canvas, so only do it when it changes.
+  if (board.width !== wide) board.width = wide;
+  if (board.height !== tall) board.height = tall;
   // Fit the width, never the height: a whole-page shot is taller than the
   // window, and shrinking it to fit the height would leave an unreadable strip.
   const room = { w: stage.clientWidth - 30, h: stage.clientHeight - 34 };
@@ -150,12 +153,21 @@ function fitBoard(width, height) {
   board.style.height = `${Math.round(board.height * scale)}px`;
 }
 
-function loadImage(dataUrl) {
+function loadImage(source) {
   return new Promise((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(image);
+    image.onload = async () => {
+      // onload fires before the bitmap is decoded; drawing before decode is
+      // done draws nothing at all.
+      try {
+        await image.decode();
+      } catch (err) {
+        /* an already-decoded image refuses the second decode, which is fine */
+      }
+      resolve(image);
+    };
     image.onerror = () => resolve(null);
-    image.src = dataUrl;
+    image.src = source;
   });
 }
 
@@ -382,7 +394,9 @@ window.shot.onImage(async (payload) => {
   if (payload.mode === 'frames' && payload.frames) {
     base = await stitch(payload.frames, payload.width, payload.height);
   } else {
-    const image = await loadImage(payload.dataUrl);
+    const image = await loadImage(
+      payload.bytes ? URL.createObjectURL(new Blob([payload.bytes], { type: 'image/png' })) : payload.dataUrl,
+    );
     if (!image) {
       say(strings.failed || '');
       return;
@@ -395,7 +409,12 @@ window.shot.onImage(async (payload) => {
   }
 
   fitBoard(base.width, base.height);
-  requestAnimationFrame(() => fitBoard(base.width, base.height));
+  // The stage has its final size only after layout, so fit once more and draw
+  // again: fitting must never be the last thing that happens to the canvas.
+  requestAnimationFrame(() => {
+    fitBoard(base.width, base.height);
+    redraw();
+  });
   ops = [];
   selection = null;
   if (payload.area) {
@@ -407,7 +426,15 @@ window.shot.onImage(async (payload) => {
   } else {
     stageMode = 'annotate';
     applyBtn.hidden = true;
-    hint.hidden = true;
+    if (payload.partial) {
+      hint.hidden = false;
+      hint.textContent = strings.partial || '';
+    } else if (payload.capped) {
+      hint.hidden = false;
+      hint.textContent = strings.capped || '';
+    } else {
+      hint.hidden = true;
+    }
   }
   redraw();
 });

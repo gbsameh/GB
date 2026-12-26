@@ -1045,6 +1045,8 @@
     "saved": "Saved.",
     "saving": "Saving…",
     "failed": "That did not work. Try again.",
-    "textPlaceholder": "Type here…"
+    "textPlaceholder": "Type here…",
+    "partial": "That page was too tall, so this is the visible part only.",
+    "capped": "The page is taller than the limit, so this is its first 16000 pixels."
   }
 }

@@ -1,0 +1,13 @@
+src/main/context-menu.js extra
+src/main/obs.js object
+src/main/obs.js requestData
+src/main/obs.js requestType
+src/main/start-page.js Response
+src/main/tabs.js muted
+src/main/tabs.js on
+src/main/tabs.js win
+src/main/urls.js d
+src/main/urls.js s
+src/renderer/palette.js s
+src/start/start.js d
+src/start/start.js s

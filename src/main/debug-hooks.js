@@ -80,6 +80,37 @@ async function run(entry) {
           console.log('[shot-text] typed', text.length);
         }, Number(process.env.GB_SHOT_TEXT_DELAY || 9000));
       }
+      if (process.env.GB_SHOT_FULL) {
+        // Take the whole page and write what the annotator actually holds, so
+        // the picture can be measured rather than trusted.
+        const fs = require('fs');
+        const shot = require('./screenshot');
+        const mode = process.env.GB_SHOT_MODE || 'full';
+        const result = await shot.start(entry, mode);
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        const target = require('electron').BrowserWindow.getAllWindows().find(
+          (w) => !w.isDestroyed() && w.webContents.getURL().includes('/annotator/'),
+        );
+        const taken = shot.lastCapture();
+        if (taken && taken.mode === 'image' && process.env.GB_SHOT_SAVE) {
+          // Save the capture itself, before any drawing: that is the picture
+          // the annotator was handed, and it is what must be measured.
+          const raw = String(taken.dataUrl || '').split(',')[1] || '';
+          fs.writeFileSync(process.env.GB_SHOT_SAVE.replace(/\.png$/, '-raw.png'), Buffer.from(raw, 'base64'));
+          console.log('[shot-full] raw', JSON.stringify({ w: taken.width, h: taken.height, bytes: raw.length }));
+        }
+        if (target && process.env.GB_SHOT_SAVE) {
+          const taken = await target.webContents.executeJavaScript(
+            `(() => { const board = document.getElementById('board');
+                      return { w: board.width, h: board.height, url: board.toDataURL('image/png') }; })()`,
+            true,
+          );
+          fs.writeFileSync(process.env.GB_SHOT_SAVE, Buffer.from(String(taken.url).split(',')[1] || '', 'base64'));
+          console.log('[shot-full] saved', JSON.stringify({ ok: result && result.ok, w: taken.w, h: taken.h }));
+        } else {
+          console.log('[shot-full] no annotator', JSON.stringify(result));
+        }
+      }
       if (process.env.GB_IDLE_REAL_TEST) {
         // The same feature with the real clock: one minute, nothing forced.
         const autoMinimize = require('./auto-minimize');

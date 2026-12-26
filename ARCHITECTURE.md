@@ -134,13 +134,25 @@ memory panel reports GB's own processes, from Electron's metrics.
 ## What is remembered
 
 `screenshot.js` is the one place that takes a picture of a page and the one
-place that owns the annotator window. The annotator is its own frameless window,
+place that owns the annotator window. A whole-page shot goes through the
+renderer's own path: `Page.captureScreenshot` with `captureBeyondViewport` and a
+clip of the full content box, over the page's own debugger connection, which is
+attached for the one call and detached again. Nothing resizes the window and
+nothing scrolls the page. The result is checked before it is trusted: its height
+has to match the page's scroll height and it must not be one flat colour or
+fully transparent, or the visible page is used instead and the window says so.
+The page height is capped at 16000 pixels, and a page past the cap says that
+what is shown is its first 16000 pixels. The annotator is its own frameless window,
 parented to the browser window and sized to its content, because the page is a
 native view above the chrome document and nothing drawn in the chrome can cover
 it. While it is open the page cannot be clicked; closing it changes nothing about
 the page, because the picture lives in that window and nowhere else. The drawing
 itself is in `src/annotator/`, which talks to the app through three channels
-(copy, save, close) and nothing else. Text is drawn with its direction set per
+(copy, save, close) and nothing else. The picture crosses to that window as
+bytes, not as a base64 string: a whole-page shot is megabytes, and the string
+form did not survive the trip. One rule the annotator learned the hard way:
+assigning a canvas's width or height clears it, so the fit-to-window helper only
+assigns when the size actually changes, and anything that refits redraws. Text is drawn with its direction set per
 run, so Arabic is shaped by the same text engine as the rest of the app.
 
 `palette.js` is the one place that answers the palette shortcut and decides how

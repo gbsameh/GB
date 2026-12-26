@@ -41,6 +41,10 @@ Run every line before a zip. A release is only done when all of it passes.
 - [ ] Audio mixer: open the panel, set a tab's level and confirm the page's own
       media element takes the new volume, mute and unmute it, and confirm the
       level comes back on a fresh launch for the same site.
+- [ ] Whole page: the whole-page shot on a short page, an ordinary article and a
+      very long page. The picture's height must equal the page's scroll height,
+      its top must be the top of the page, its bottom the footer, and it must not
+      be blank or one flat colour.
 - [ ] Screenshot: Ctrl+Shift+S opens the annotator over the page, the page is not
       clickable while it is open, pen, arrow, rectangle and text all draw, undo
       takes the last one back, copy puts the picture on the clipboard, save writes

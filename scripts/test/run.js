@@ -28,6 +28,7 @@ const CHECKS = [
   'extensions',
   'palette',
   'screenshot',
+  'shared-payload',
 ];
 
 async function main() {
