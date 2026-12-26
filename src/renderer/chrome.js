@@ -325,6 +325,66 @@ function installMixer() {
   }
 }
 
+/* ---------- nothing remembered ---------- */
+
+// What GB keeps between visits, in one place: three switches, and a list that
+// says for each kind of trace whether it is kept and why.
+
+async function renderPrivacy() {
+  const result = await window.gb.privacy.state();
+  if (!result || !result.ok) return;
+  el('privacy-history').checked = result.privacy.keepHistory === true;
+  el('privacy-downloads').checked = result.privacy.keepDownloads === true;
+  el('privacy-caches').checked = result.privacy.keepCaches !== false;
+  const list = el('privacy-list');
+  list.textContent = '';
+  for (const item of result.items) {
+    const row = document.createElement('div');
+    row.className = 'privacy-item' + (item.kept ? ' is-kept' : ' is-off');
+    const dot = document.createElement('span');
+    dot.className = 'privacy-dot';
+    row.appendChild(dot);
+    const text = document.createElement('span');
+    text.className = 'privacy-text';
+    const name = document.createElement('strong');
+    name.textContent = t(item.label);
+    const why = document.createElement('span');
+    why.textContent = '\u00A0' + t(item.why);
+    text.appendChild(name);
+    text.appendChild(why);
+    row.appendChild(text);
+    list.appendChild(row);
+  }
+}
+
+function installPrivacy() {
+  const toggle = el('privacy-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('privacy'));
+  const wire = (id, key) => {
+    const node = el(id);
+    if (!node) return;
+    node.addEventListener('change', async () => {
+      await window.gb.privacy.set({ [key]: node.checked === true });
+      renderPrivacy();
+    });
+  };
+  wire('privacy-history', 'keepHistory');
+  wire('privacy-downloads', 'keepDownloads');
+  wire('privacy-caches', 'keepCaches');
+  const clear = el('privacy-clear');
+  if (clear) {
+    clear.addEventListener('click', async () => {
+      clear.disabled = true;
+      const result = await window.gb.privacy.clear();
+      clear.disabled = false;
+      if (result && result.ok) {
+        el('privacy-cleared').textContent = t('privacy.cleared').replace('{size}', sizeText(result.freedMb || 0));
+        renderPrivacy();
+      }
+    });
+  }
+}
+
 /* ---------- memory and disk ---------- */
 
 // What GB costs, measured from Electron's own numbers, and the one button that
@@ -841,6 +901,7 @@ function openPanel(name) {
     audio: el('audio-panel'),
     quality: el('quality-panel'),
     footprint: el('footprint-panel'),
+    privacy: el('privacy-panel'),
   };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
@@ -849,6 +910,7 @@ function openPanel(name) {
   if (name === 'audio' && el('audio-panel') && !el('audio-panel').hidden) renderMixer();
   if (name === 'quality' && el('quality-panel') && !el('quality-panel').hidden) renderQuality();
   if (name === 'footprint' && el('footprint-panel') && !el('footprint-panel').hidden) renderFootprint();
+  if (name === 'privacy' && el('privacy-panel') && !el('privacy-panel').hidden) renderPrivacy();
 }
 
 /* ---------- state from main ---------- */
@@ -1285,6 +1347,7 @@ function wire() {
   installMixer();
   installQuality();
   installFootprint();
+  installPrivacy();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());

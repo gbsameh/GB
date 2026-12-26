@@ -155,6 +155,12 @@ contextBridge.exposeInMainWorld('gb', {
     manager: () => invoke('downloads:manager'),
   },
 
+  privacy: {
+    state: () => invoke('privacy:state'),
+    set: (payload) => invoke('privacy:set', payload || {}),
+    clear: () => invoke('privacy:clear'),
+  },
+
   footprint: {
     state: () => invoke('footprint:state'),
     trim: () => invoke('footprint:trim'),

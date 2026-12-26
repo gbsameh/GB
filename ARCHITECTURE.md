@@ -66,6 +66,7 @@ the actual work and are required by the features that need them.
 | `audio.js` | per-tab volume and mute, the master level, the level remembered per site |
 | `video-quality.js` | display presets and the connection hint; the source rule lives in the tab preload |
 | `footprint.js` | measured memory and disk, and clearing the caches that rebuild |
+| `privacy.js` | what GB keeps between visits, and the gate every history write goes through |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -123,6 +124,17 @@ The download tools (`tools/`) are fetched the first time a download needs them,
 not at launch. Chromium's caches are capped (128 MB disk, 64 MB media) and can be
 cleared from the memory panel without touching anything the user keeps. The
 memory panel reports GB's own processes, from Electron's metrics.
+
+## What is remembered
+
+`privacy.js` is the one place that decides what survives a visit. Browsing
+history and the download list are off by default; the store refuses a history
+write unless history is on, so no caller can record a visit by accident.
+Cookies, site storage and the caches stay on purpose: a site that does not stay
+signed in and a second visit that is slow are both things the user asked for.
+The address bar stores no typed text and offers no completions, and Chromium's
+autofill is switched off, so no form data accumulates. The privacy panel shows
+every item, whether it is kept, and the one-line reason.
 
 ## Known weak spots
 

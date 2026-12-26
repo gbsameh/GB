@@ -107,6 +107,17 @@ const SCHEMA = {
       preferHighest: { type: 'boolean', default: true },
     },
   },
+  // Nothing remembered: what GB keeps between visits. History and the download
+  // list are off by default; cookies and caches stay, because a login that does
+  // not survive a restart and a second visit that is slow are not acceptable.
+  privacy: {
+    type: 'object',
+    fields: {
+      keepHistory: { type: 'boolean', default: false },
+      keepDownloads: { type: 'boolean', default: false },
+      keepCaches: { type: 'boolean', default: true },
+    },
+  },
   shields: { type: 'object', fields: SHIELD_FIELDS },
   siteOverrides: { type: 'map', default: {}, maxEntries: 400 },
   downloads: {

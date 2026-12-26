@@ -72,6 +72,7 @@
             <button id="downloads-toggle" data-icon="downloads" class="icon-btn" data-i18n-title="downloads.title" aria-label="downloads"></button>
             <span id="download-count" class="pill" hidden></span>
           </span>
+          <button id="privacy-toggle" class="icon-btn" data-icon="privacy" data-i18n-title="privacy.title" aria-label="what GB remembers"></button>
           <button id="footprint-toggle" class="icon-btn" data-icon="chip" data-i18n-title="footprint.title" aria-label="memory and disk"></button>
           <button id="quality-toggle" class="icon-btn" data-icon="gauge" data-i18n-title="quality.title" aria-label="video quality"></button>
           <button id="audio-toggle" class="icon-btn" data-icon="volume" data-i18n-title="audio.title" aria-label="audio mixer"></button>
@@ -170,6 +171,31 @@
         </div>
         <div class="panel-row">
           <span id="tor-legal" class="hint legal"></span>
+        </div>
+      </section>
+      <section id="privacy-panel" class="panel privacy-panel" hidden>
+        <div class="panel-row">
+          <label class="panel-check">
+            <input id="privacy-history" type="checkbox" />
+            <span data-i18n="privacy.keepHistory"></span>
+          </label>
+        </div>
+        <div class="panel-row">
+          <label class="panel-check">
+            <input id="privacy-downloads" type="checkbox" />
+            <span data-i18n="privacy.keepDownloads"></span>
+          </label>
+        </div>
+        <div class="panel-row">
+          <label class="panel-check">
+            <input id="privacy-caches" type="checkbox" />
+            <span data-i18n="privacy.keepCaches"></span>
+          </label>
+        </div>
+        <div id="privacy-list" class="privacy-list"></div>
+        <div class="panel-row">
+          <button id="privacy-clear" class="link-btn" data-i18n="privacy.clearNow"></button>
+          <span id="privacy-cleared" class="panel-hint"></span>
         </div>
       </section>
       <section id="footprint-panel" class="panel footprint-panel" hidden>

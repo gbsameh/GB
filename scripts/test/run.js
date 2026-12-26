@@ -21,6 +21,7 @@ const CHECKS = [
   'audio',
   'quality',
   'footprint',
+  'privacy',
 ];
 
 async function main() {
@@ -31,6 +32,12 @@ async function main() {
 
   for (const name of CHECKS) {
     if (only.length && !only.includes(name)) continue;
+    // Every check gets fresh copies of the app's modules: settings and the store
+    // keep state, and one check must not colour the next.
+    const srcDir = path.join(__dirname, '..', '..', 'src') + path.sep;
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(srcDir)) delete require.cache[key];
+    }
     const check = require(path.join(__dirname, 'checks', name));
     let results;
     try {

@@ -909,5 +909,27 @@
     "noCaches": "No caches.",
     "processes": "processes",
     "note": "These numbers come from GB's own processes, not from anything else on the machine. GB cannot go below what the engine itself costs: one process for the window, one per site, one for drawing. Cleared caches rebuild themselves; bookmarks, history, settings, saved tabs and the download tools are never touched."
+  },
+  "privacy": {
+    "title": "What GB remembers",
+    "keepHistory": "Keep browsing history",
+    "keepDownloads": "Keep the download list",
+    "keepCaches": "Keep caches between sessions",
+    "clearNow": "Clear what is there now",
+    "cleared": "Cleared. Freed {size}.",
+    "itemHistory": "Browsing history:",
+    "whyHistory": "off. No visit is recorded, so the history page stays empty.",
+    "itemDownloads": "Download list:",
+    "whyDownloads": "kept for this session only, and cleared when GB closes.",
+    "itemSearch": "What you type in the address bar:",
+    "whySearch": "never stored, and the address bar does not complete from old text.",
+    "itemCookies": "Cookies and sign-ins:",
+    "whyCookies": "kept, so a site stays signed in after you close GB and come back.",
+    "itemCaches": "Caches:",
+    "whyCaches": "kept, so a second visit is fast. You can turn this off or clear them at any time.",
+    "itemTabs": "Your tabs after an update:",
+    "whyTabs": "restored once after an update restart, then cleared.",
+    "itemForms": "Forms and autofill:",
+    "whyForms": "off. GB never fills a form and never stores an address or a card."
   }
 }

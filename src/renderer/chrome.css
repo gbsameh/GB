@@ -995,6 +995,52 @@ html.reduce-motion *::after {
   transform: none !important;
 }
 
+/* ---------- nothing remembered ---------- */
+
+.privacy-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 200px;
+  overflow: auto;
+}
+
+.privacy-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 6px;
+}
+
+.privacy-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+
+.privacy-item.is-kept .privacy-dot {
+  background: var(--accent);
+}
+
+.privacy-item.is-off .privacy-dot {
+  background: var(--border);
+}
+
+.privacy-text {
+  color: var(--text-muted);
+  font-size: var(--font-2);
+  line-height: 1.45;
+}
+
+.privacy-text strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 /* ---------- video quality ---------- */
 
 .segmented {

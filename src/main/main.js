@@ -41,7 +41,13 @@ app.commandLine.appendSwitch('disable-features', [
   'InterestFeedContentSuggestions',
   'AutofillServerCommunication',
   'CalculateNativeWinOcclusion',
+  'AutofillEnableAccountWalletStorage',
+  'AutofillEnablePayments',
+  'AutofillEnableProfileDeduplication',
 ].join(','));
+// A crash dump can hold a piece of the page in memory, and GB has no crash
+// server to send it to, so none is written.
+app.commandLine.appendSwitch('disable-breakpad');
 app.commandLine.appendSwitch('disk-cache-size', String(128 * 1024 * 1024));
 app.commandLine.appendSwitch('media-cache-size', String(64 * 1024 * 1024));
 
@@ -149,7 +155,11 @@ if (!gotLock) {
     downloads.cancelAll();
     try {
       const settingsModule = require('./settings');
+      const privacy = require('./privacy');
       if (settingsModule.get('clearHistoryOnExit') === true) store.historyClear();
+      // Nothing remembered: the download list is a session list by default, so
+      // it goes when the session does.
+      if (!privacy.allowsDownloads()) settingsModule.set('downloads.history', []);
       downloadQueue.flush();
       store.flush();
     } catch (err) {

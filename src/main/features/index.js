@@ -22,6 +22,7 @@ module.exports = [
   require('./overlay'),
   require('./page'),
   require('./player'),
+  require('./privacy'),
   require('./quality'),
   require('./read-later'),
   require('./reader'),

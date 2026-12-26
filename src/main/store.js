@@ -10,6 +10,7 @@
 //     instead of refusing to open
 
 const { app } = require('electron');
+const privacy = require('./privacy');
 const fs = require('fs');
 const path = require('path');
 
@@ -454,6 +455,9 @@ function importNetscape(html) {
 /* ---------- history ---------- */
 
 function historyAdd(input) {
+  // Nothing is remembered unless the user turned history on. The gate is here,
+  // at the one door every visit goes through, not at each caller.
+  if (!privacy.allowsHistory()) return { ok: false, reason: 'off' };
   const url = cleanUrl(input && input.url);
   if (!/^https?:|^file:/i.test(url)) return { ok: false };
   if (url.startsWith('gb://')) return { ok: false };
@@ -487,6 +491,7 @@ function historyAdd(input) {
 // Bulk insert for the browser import: one write for the whole batch, newest
 // first, and a URL already in the history is not added twice.
 function historyAddMany(items) {
+  if (!privacy.allowsHistory()) return { ok: false, reason: 'off', added: 0 };
   const list = Array.isArray(items) ? items : [];
   const state = load();
   const seen = new Set(state.history.map((item) => cleanUrl(item.url)));

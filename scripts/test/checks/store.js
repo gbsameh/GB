@@ -33,7 +33,8 @@ exports.run = function run(harness) {
     store.addReadLater({ url: 'https://example.com/long-read', title: 'Long read', text: 'body' });
     check('a read later item is stored', store.readLaterList().length === 1, store.readLaterList().length + ' items');
 
-    // history
+    // history (off by default since 2.3.0, so this check turns it on first)
+    require(path.join(__dirname, '..', '..', '..', 'src', 'main', 'privacy.js')).set({ keepHistory: true });
     store.historyAdd({ url: 'https://example.com/one', title: 'One' });
     store.historyAdd({ url: 'https://example.com/two', title: 'Two' });
     check('history records visits', store.historyList({}).length === 2, store.historyList({}).length + ' entries');
