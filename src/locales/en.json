@@ -908,7 +908,12 @@
     "freed": "Freed {size}.",
     "noCaches": "No caches.",
     "processes": "processes",
-    "note": "These numbers come from GB's own processes, not from anything else on the machine. GB cannot go below what the engine itself costs: one process for the window, one per site, one for drawing. Cleared caches rebuild themselves; bookmarks, history, settings, saved tabs and the download tools are never touched."
+    "note": "These numbers come from GB's own processes, not from anything else on the machine. GB cannot go below what the engine itself costs: one process for the window, one per site, one for drawing. Cleared caches rebuild themselves; bookmarks, history, settings, saved tabs and the download tools are never touched.",
+    "procBrowser": "Main process",
+    "procGpu": "Drawing",
+    "procTab": "Page",
+    "procUtility": "Network and services",
+    "procOther": "Process"
   },
   "privacy": {
     "title": "What GB remembers",

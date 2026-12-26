@@ -24,6 +24,42 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The gate: the packaged app has to open a page and the settings window
+      # and render them, before anything is published. Auto-update means every
+      # release reaches the user's machine by itself, so a build that opens
+      # onto an error must stop here. This runs the real packaged binary, not
+      # the source: electron-builder --dir produces the same asar the installer
+      # wraps.
+      - name: Package the app without publishing
+        run: npx --no-install electron-builder --win --dir --publish never
+
+      - name: Smoke test the packaged app
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'release\win-unpacked\GB.exe'
+          if (-not (Test-Path $exe)) { Write-Error "no packaged app at $exe"; exit 1 }
+          $out = Join-Path $PWD 'release\smoke.json'
+          $env:GB_SMOKE_OUT = $out
+          $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+          if (-not $p.WaitForExit(240000)) {
+            Stop-Process -Id $p.Id -Force
+            Write-Error 'the smoke test did not finish in four minutes'
+            exit 1
+          }
+          if (Test-Path $out) { Get-Content $out }
+          if ($p.ExitCode -ne 0) {
+            Write-Error "the smoke test failed with exit code $($p.ExitCode)"
+            exit 1
+          }
+
+      - name: Keep the smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: release/smoke.json
+          if-no-files-found: warn
+
       - name: Build installer and portable, publish to Releases
         run: npm run dist
         env:

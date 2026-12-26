@@ -563,7 +563,10 @@ button {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-height: 340px;
+  /* Main refuses a chrome height over 400px, so a panel taller than ~300px
+     used to be silently clipped to nothing. Keep the whole panel inside that
+     ceiling and let its own content scroll. */
+  max-height: 300px;
   padding: var(--space-5) var(--space-5) var(--space-5);
   overflow: auto;
   border-top: 1px solid var(--border);
@@ -1854,4 +1857,26 @@ body.sidebar-dragging * {
 
 #chrome[data-tabs="sidebar"] #tabstrip {
   display: none;
+}
+
+.footprint-procs {
+  list-style: none;
+  margin: 6px 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.footprint-proc {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--dim);
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  padding-bottom: 3px;
+}
+.footprint-proc-value,
+.footprint-total {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
 }

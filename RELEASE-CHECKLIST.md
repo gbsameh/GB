@@ -14,6 +14,9 @@ Run every line before a zip. A release is only done when all of it passes.
 - [ ] `npm run check` — every JavaScript file parses.
 - [ ] `npm test` — the suite passes: channels, shortcuts, urls, i18n, settings,
       store, focus, one check per feature.
+- [ ] `npm run smoke` on a packaged build of the same sources: it prints PASS
+      and exits 0. The workflow runs this itself on the Windows build and stops
+      the release when it fails, so a run here is a second look, not the gate.
 
 ## 3. A real launch
 

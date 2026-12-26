@@ -1,12 +1,29 @@
 'use strict';
 
-// Development helpers, only active when GB_SHOT is set: log renderer console
-// output to the terminal and capture the window to a PNG.
+// Development helpers: log renderer console output to the terminal and capture
+// the window to a PNG. They are only active in an unpackaged build with GB_SHOT
+// set, so a build he installs has no environment variable that can turn on
+// capture, logging or evaluation in his browser.
 
 const fs = require('fs');
 
+function isPackaged() {
+  try {
+    const { app } = require('electron');
+    return !!(app && app.isPackaged);
+  } catch (err) {
+    // No app object at all is not a development build.
+    return true;
+  }
+}
+
+// The whole decision, kept separate so a test can check it without Electron.
+function devEnabled(env, packaged) {
+  return !!env && !!env.GB_SHOT && packaged !== true;
+}
+
 function enabled() {
-  return !!process.env.GB_SHOT;
+  return devEnabled(process.env, isPackaged());
 }
 
 function attach(webContents, label) {
@@ -45,4 +62,4 @@ async function capture(webContents, file) {
   }
 }
 
-module.exports = { enabled, attach, capture };
+module.exports = { enabled, devEnabled, attach, capture };

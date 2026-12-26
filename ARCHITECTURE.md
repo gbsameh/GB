@@ -65,7 +65,7 @@ the actual work and are required by the features that need them.
 | `vault.js`, `lock.js`, `tor.js`, `focus.js`, `translate.js` | the feature's own engine |
 | `audio.js` | per-tab volume and mute, the master level, the level remembered per site |
 | `video-quality.js` | display presets and the connection hint; the source rule lives in the tab preload |
-| `footprint.js` | measured memory and disk, and clearing the caches that rebuild |
+| `footprint.js` | measured memory and disk: the total and every process with its own memory and CPU, and clearing the caches that rebuild |
 | `privacy.js` | what GB keeps between visits, and the gate every history write goes through |
 | `notifications.js` | what a site may raise, and the two routes an alert can take |
 | `apps.js` | a site in its own window: installing, launching, the two switches and the shortcuts |
@@ -74,7 +74,8 @@ the actual work and are required by the features that need them.
 | `palette.js` | the command palette: the shortcut it answers to, what it lists, and the window space it borrows while open |
 | `screenshot.js` | screenshots with annotation: the capture, and the annotator window that draws on it |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
-| `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
+| `debug-hooks.js` | development-only hooks: they run only in an unpackaged build with `GB_SHOT` set |
+| `smoke.js` | the release smoke test: `--smoke-test` opens a page and settings and asserts what rendered, then exits 0 or 1 |
 
 ## The boundaries, and how they are enforced
 
@@ -231,7 +232,10 @@ v2 extensions load today but Chrome is retiring them, and v3 support is partial.
 - `src/main/features/settings.js` is the largest feature module (16 channels):
   it holds the settings page wiring and the clear-data actions. Splitting it
   would help.
-- `src/main/debug-hooks.js` is development scaffolding. It never loads in a
-  normal run, but it still ships in the package.
+- `src/main/debug-hooks.js` is development scaffolding. It still ships in the
+  package, but it cannot run there: `debug.js` enables the hooks only in an
+  unpackaged build, and `run()` refuses a packaged one on its own. The release
+  smoke test (`smoke.js`, `--smoke-test`) is a separate path that does not use
+  them.
 - The pages under `src/pages/` each carry their own `page.js`. They are small,
   but there is no shared page framework, so common helpers are repeated.

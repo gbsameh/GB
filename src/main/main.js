@@ -132,6 +132,11 @@ if (!gotLock) {
       }
     }
 
+    // Release smoke test: only when --smoke-test is on the command line, and
+    // only from here, so a normal launch never reaches this file.
+    const smoke = require('./smoke');
+    if (entry && smoke.wants(process.argv)) smoke.run(entry);
+
     // After an update restart, the pages that were open come back. Only the
     // updater's own restart writes that list, so a normal launch is unaffected.
     if (entry) {

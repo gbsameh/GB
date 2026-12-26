@@ -1,8 +1,10 @@
 'use strict';
 
 // Development hooks, not a feature: the GB_*_TEST blocks that drive the app
-// from the inside for verification. main.js loads this only when GB_SHOT is
-// set, so a normal launch never reaches this file.
+// from the inside for verification, including GB_EVAL, which runs a script in
+// the chrome renderer. main.js loads this only in an unpackaged build with
+// GB_SHOT set, and run() refuses a packaged build on its own as well, so a
+// browser he installs has no environment-driven eval path at all.
 
 const { app } = require('electron');
 const adblock = require('./adblock');
@@ -17,6 +19,12 @@ const themes = require('./themes');
 const tools = require('./tools');
 
 async function run(entry) {
+  // Belt and braces: even if something calls this in a packaged build, nothing
+  // here runs there.
+  if (app.isPackaged) {
+    console.log('[debug-hooks] packaged build, refusing to run');
+    return;
+  }
   const shotBase = process.env.GB_SHOT;
   entry.win.webContents.on('console-message', (...args) => {
     console.log('[cc]', JSON.stringify(args.map((a) => (typeof a === 'object' ? a : String(a)))).slice(0, 600));
@@ -110,6 +118,44 @@ async function run(entry) {
         } else {
           console.log('[shot-full] no annotator', JSON.stringify(result));
         }
+      }
+      if (process.env.GB_METRICS) {
+        // Dump what the app itself reports per process: type, pid, CPU and
+        // working set, plus the page metrics the renderers know.
+        const fs2 = require('fs');
+        const { app: electronApp } = require('electron');
+        setTimeout(async () => {
+          const metrics = electronApp.getAppMetrics().map((m) => ({
+            pid: m.pid,
+            type: m.type,
+            name: m.name || '',
+            cpu: m.cpu ? m.cpu.percentCPUUsage : null,
+            idleWakeups: m.cpu ? m.cpu.idleWakeupSeconds : null,
+            workingSetKB: m.memory ? m.memory.workingSetSize : null,
+            peakWorkingSetKB: m.memory ? m.memory.peakWorkingSetSize : null,
+            privateKB: m.memory ? m.memory.privateBytes : null,
+          }));
+          let heap = null;
+          try {
+            const tab = entry.tabs.active();
+            if (tab) {
+              heap = await tab.webContents.executeJavaScript(
+                '(() => ({ heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, nodes: document.getElementsByTagName("*").length, tabs: 1 }))()',
+                true,
+              );
+            }
+          } catch (err) {
+            heap = { error: String(err && err.message) };
+          }
+          const activeTab = entry.tabs.active();
+          let bounds = null;
+          try { bounds = activeTab && activeTab.view ? activeTab.view.getBounds() : null; } catch (err) { bounds = String(err && err.message); }
+          let winSize = null;
+          try { winSize = entry.win.getContentSize(); } catch (err) { winSize = String(err && err.message); }
+          const out = { at: Date.now(), metrics, heap, chromeHeight: entry.tabs.chromeHeight, bounds, winSize, tabs: entry.tabs.state ? entry.tabs.state().tabs.length : null };
+          fs2.writeFileSync(process.env.GB_METRICS, JSON.stringify(out, null, 2));
+          console.log('[metrics] wrote', process.env.GB_METRICS);
+        }, Number(process.env.GB_METRICS_DELAY || 25000));
       }
       if (process.env.GB_IDLE_REAL_TEST) {
         // The same feature with the real clock: one minute, nothing forced.

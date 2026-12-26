@@ -774,14 +774,69 @@ function sizeText(value) {
   return (Math.round(number * 10) / 10) + ' MB';
 }
 
+let footprintLive = null;
+
+function stopFootprintLive() {
+  if (footprintLive) {
+    clearInterval(footprintLive);
+    footprintLive = null;
+  }
+}
+
+// Live only while the panel is open: one IPC call and a short list every two
+// seconds, which is nothing next to the cost of the window itself.
+function startFootprintLive() {
+  stopFootprintLive();
+  footprintLive = setInterval(() => {
+    if (el('footprint-panel').hidden) stopFootprintLive();
+    else renderFootprint();
+  }, 2000);
+}
+
+function processLabel(type) {
+  if (type === 'Browser') return t('footprint.procBrowser');
+  if (type === 'GPU') return t('footprint.procGpu');
+  if (type === 'Tab') return t('footprint.procTab');
+  if (type === 'Utility') return t('footprint.procUtility');
+  return t('footprint.procOther');
+}
+
+function renderProcessList(memory) {
+  const node = el('footprint-procs');
+  if (!node) return;
+  node.textContent = '';
+  for (const item of (memory.list || []).slice(0, 20)) {
+    const row = document.createElement('li');
+    row.className = 'footprint-proc';
+    const name = document.createElement('span');
+    name.className = 'footprint-proc-name';
+    name.textContent = processLabel(item.type);
+    const value = document.createElement('span');
+    value.className = 'footprint-proc-value';
+    // Isolated, left-to-right: "232.9 MB · 0.5%" is a number, and Arabic
+    // bidi reorders it into nonsense if the browser is left to guess.
+    value.dir = 'ltr';
+    value.textContent = sizeText(item.mb) + (item.cpu ? ' · ' + item.cpu + '%' : '');
+    row.append(name, value);
+    node.append(row);
+  }
+}
+
 async function renderFootprint() {
   const result = await window.gb.footprint.state();
   if (!result || !result.ok) return;
   const data = result.footprint;
-  el('footprint-memory').textContent = sizeText(data.memory.totalMb) + ' · ' + data.memory.processes + ' ' + t('footprint.processes');
+  const memNode = el('footprint-memory');
+  memNode.textContent = '';
+  const totalNode = document.createElement('span');
+  totalNode.className = 'footprint-total';
+  totalNode.dir = 'ltr';
+  totalNode.textContent = sizeText(data.memory.totalMb);
+  memNode.append(totalNode, ' · ' + data.memory.processes + ' ' + t('footprint.processes'));
   el('footprint-disk').textContent = sizeText(data.disk.totalMb);
   const parts = Object.entries(data.disk.caches || {}).map(([name, size]) => name + ' ' + sizeText(size));
   el('footprint-caches').textContent = parts.length ? parts.join(' · ') : t('footprint.noCaches');
+  renderProcessList(data.memory);
 }
 
 function installFootprint() {
@@ -1290,7 +1345,12 @@ function openPanel(name) {
   }
   if (name === 'audio' && el('audio-panel') && !el('audio-panel').hidden) renderMixer();
   if (name === 'quality' && el('quality-panel') && !el('quality-panel').hidden) renderQuality();
-  if (name === 'footprint' && el('footprint-panel') && !el('footprint-panel').hidden) renderFootprint();
+  if (name === 'footprint' && el('footprint-panel') && !el('footprint-panel').hidden) {
+    renderFootprint();
+    startFootprintLive();
+  } else {
+    stopFootprintLive();
+  }
   if (name === 'privacy' && el('privacy-panel') && !el('privacy-panel').hidden) renderPrivacy();
   if (name === 'notify' && el('notify-panel') && !el('notify-panel').hidden) renderNotify();
   if (name === 'apps' && el('apps-panel') && !el('apps-panel').hidden) renderApps();

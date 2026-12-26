@@ -54,6 +54,7 @@ function memory() {
   let total = 0;
   const byType = {};
   let processes = 0;
+  const list = [];
   try {
     for (const metric of app.getAppMetrics()) {
       const kb = (metric.memory && metric.memory.workingSetSize) || 0;
@@ -61,13 +62,20 @@ function memory() {
       processes += 1;
       const type = metric.type || 'other';
       byType[type] = (byType[type] || 0) + kb;
+      list.push({
+        pid: metric.pid,
+        type,
+        mb: Math.round((kb / 1024) * 10) / 10,
+        cpu: metric.cpu && Number.isFinite(metric.cpu.percentCPUUsage) ? Math.round(metric.cpu.percentCPUUsage * 10) / 10 : 0,
+      });
     }
   } catch (err) {
-    return { totalMb: 0, byType: {}, processes: 0 };
+    return { totalMb: 0, byType: {}, processes: 0, list: [] };
   }
   const out = {};
   for (const [type, kb] of Object.entries(byType)) out[type] = Math.round((kb / 1024) * 10) / 10;
-  return { totalMb: Math.round((total / 1024) * 10) / 10, byType: out, processes: processes };
+  list.sort((a, b) => b.mb - a.mb);
+  return { totalMb: Math.round((total / 1024) * 10) / 10, byType: out, processes: processes, list };
 }
 
 function disk() {

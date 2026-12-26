@@ -29,6 +29,7 @@ const CHECKS = [
   'palette',
   'screenshot',
   'shared-payload',
+  'dev-hooks',
 ];
 
 async function main() {
