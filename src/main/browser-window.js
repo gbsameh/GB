@@ -128,6 +128,11 @@ function handleShortcut(entry, action) {
     case 'new-tab':
       tabs.create();
       break;
+    case 'new-window':
+      // Same layout and settings, its own sidebar state, and a private session
+      // only when it is opened as a private window.
+      createBrowserWindow({ incognito: !!entry.incognito });
+      break;
     case 'reopen-tab':
       tabs.reopenClosed();
       break;

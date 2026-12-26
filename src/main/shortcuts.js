@@ -14,6 +14,7 @@ function actionFor(input) {
   const ctrl = !!input.control || !!input.meta;
   const shift = !!input.shift;
 
+  if (ctrl && !shift && key === 'n') return 'new-window';
   if (ctrl && !shift && key === 't') return 'new-tab';
   if (ctrl && shift && key === 't') return 'reopen-tab';
   if (ctrl && !shift && key === 'w') return 'close-tab';

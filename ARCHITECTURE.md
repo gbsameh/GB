@@ -1,0 +1,125 @@
+# GB architecture
+
+How the code is organised, what each part owns, and the rules that keep a new
+feature from breaking an old one. The rules are checked by `npm test`, not by
+memory.
+
+## The four layers
+
+| Layer | Lives in | Owns | May not |
+| --- | --- | --- | --- |
+| Main | `src/main/` | windows, tabs, sessions, disk, network, every privileged action | touch the DOM, or assume a renderer exists |
+| Preload | `src/preload/` | one narrow bridge per surface, exposed with `contextBridge` | contain feature logic, or expose Node |
+| Chrome | `src/renderer/` | the browser UI: tabs, address bar, toolbar, sidebar panel | call Electron APIs directly, or write files |
+| Pages | `src/pages/`, `src/settings/`, `src/start/`, `src/lock/`, `src/floating/`, `src/picker/` | GB's own pages (`gb://…`), each a plain HTML page | reach the main process except through its preload |
+
+A renderer never holds Node and never sees `ipcRenderer`. It calls the object
+its preload exposes (`window.gb`, `window.gbSettings`, `window.gbSplit`,
+`window.gbLock`, `window.gbPlayer`, `window.gbPicker`, `window.gbAssistant`,
+`window.gbStore`, `window.gbDownloads`), and that object maps each call to one
+named channel.
+
+## Main process
+
+`src/main/main.js` (147 lines) is the entry point only: switches, app lifecycle,
+the first window, and starting the subsystems. It contains no feature logic.
+
+`src/main/ipc.js` (77 lines) is the only place IPC is wired. It does not know
+any channel by name. It loads the feature modules, gives each one a context,
+and fails the launch if the declarations and the code disagree.
+
+`src/main/features/` holds one module per feature. A feature module owns its
+channels, its handlers, and any state only it reads:
+
+```js
+'use strict';
+const settings = require('../settings');
+
+const CHANNELS = ['sidebar:state', 'sidebar:set'];
+
+function register(ctx) {
+  const { handle, entryOf } = ctx;
+  handle('sidebar:state', (event) => ({ ok: true, sidebar: entryOf(event).sidebar.state() }));
+}
+
+module.exports = { id: 'sidebar', channels: CHANNELS, register };
+```
+
+`src/main/features/shared.js` holds the few helpers more than one feature needs
+(`entryOf`, `bootstrapFor`, `readActivePage`, …). They are pure reads: no
+helper owns state or decides anything on its own.
+
+`src/main/features/index.js` lists the feature modules in registration order.
+
+The other modules in `src/main/` are domain modules, not features: they hold
+the actual work and are required by the features that need them.
+
+| Module | Owns |
+| --- | --- |
+| `settings.js` | the one settings schema, validation, the settings file |
+| `store.js` | bookmarks, folders, workspaces, read later, history |
+| `tabs.js` | tabs of one window: create, close, order, sleep, state |
+| `browser-window.js` | windows, their chrome, their sidebar, per-window state |
+| `adblock.js`, `cosmetic.js`, `filter-lists.js` | the filter engine and its lists |
+| `downloads.js`, `download-queue.js` | downloads and the queue |
+| `vault.js`, `lock.js`, `tor.js`, `focus.js`, `translate.js` | the feature's own engine |
+| `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
+| `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
+
+## The boundaries, and how they are enforced
+
+1. **One module per feature.** Every channel belongs to exactly one feature
+   module. `npm test` fails if two features claim the same channel.
+2. **Declared channels only.** A feature must list every channel it registers in
+   `CHANNELS`. The registry throws at startup if a feature registers a channel
+   it did not declare, or declares one it never registers.
+3. **Every channel has an owner.** `npm test` reads every preload and fails if a
+   channel used there is not owned by a feature.
+4. **No feature reaches into another feature.** Feature modules require domain
+   modules and `ctx` helpers, never another feature module. There is no import
+   between two files in `src/main/features/`.
+5. **No shared mutable state between features.** A module that needs state keeps
+   it private (for example the pending vault login lives inside `vault.js`).
+   Shared state belongs in `settings.js` or `store.js`, which own their files.
+6. **Windows are not globals.** Handlers resolve their window from the event
+   (`entryOf(event)`), so a second window never acts on the first one's tabs.
+
+## Adding a feature
+
+1. Create the domain module in `src/main/` if the work needs one.
+2. Create `src/main/features/<name>.js` with `CHANNELS`, `register(ctx)` and
+   `module.exports = { id, channels, register }`.
+3. Add it to `src/main/features/index.js`.
+4. Expose only what the UI needs in the right preload, one method per channel.
+5. Add the strings to `src/locales/ar.json` **and** `src/locales/en.json`.
+6. Add a check to `scripts/test/checks/` if the feature has logic that can run
+   without a window; otherwise the channel check covers its wiring.
+7. Run `npm test` and the release checklist in `RELEASE-CHECKLIST.md`.
+
+## Tests
+
+`npm test` runs everything headless, offline, in about two seconds:
+
+- `parse` — every JavaScript file parses.
+- `channels` — the five boundary rules above, one check per feature.
+- `shortcuts` — which keys the browser takes and which it leaves to the page.
+- `urls` — address bar input, search fallback, dangerous schemes.
+- `i18n` — both languages carry the same strings, none empty.
+- `settings` — defaults, validation, nested values, reset.
+- `store` — bookmarks, workspaces, read later, history, persistence, recovery.
+- `focus` — the block decision follows the schedule and the host match.
+
+Electron-bound features are covered by their channel wiring plus the launch and
+layout checks in `RELEASE-CHECKLIST.md`, which need a real window.
+
+## Known weak spots
+
+- `src/renderer/chrome.js` is still one module of about 1,300 lines. It is the
+  next thing to split, one module per panel (tabs, toolbar, sidebar, notices).
+- `src/main/features/settings.js` is the largest feature module (16 channels):
+  it holds the settings page wiring and the clear-data actions. Splitting it
+  would help.
+- `src/main/debug-hooks.js` is development scaffolding. It never loads in a
+  normal run, but it still ships in the package.
+- The pages under `src/pages/` each carry their own `page.js`. They are small,
+  but there is no shared page framework, so common helpers are repeated.

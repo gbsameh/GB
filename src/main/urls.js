@@ -54,13 +54,4 @@ function resolveInput(rawInput) {
   };
 }
 
-function isSecure(url) {
-  try {
-    const parsed = new URL(String(url || ''));
-    return parsed.protocol === 'https:' || parsed.protocol === 'about:' || parsed.protocol === 'file:';
-  } catch (err) {
-    return false;
-  }
-}
-
-module.exports = { resolveInput, hostnameOf, isSecure, looksLikeAddress };
+module.exports = { resolveInput, hostnameOf, looksLikeAddress };

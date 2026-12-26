@@ -185,6 +185,42 @@ function renderTabs() {
   }
 }
 
+/* ---------- tab strip scrolling ---------- */
+
+// A strip that overflows scrolls sideways, with the wheel, and always brings the
+// active tab into view. Both directions work: the browser handles the RTL case.
+function stripScroller() {
+  return el('tabs');
+}
+
+function revealActiveTab() {
+  const container = stripScroller();
+  const node = container.querySelector('.tab.active');
+  if (!node) return;
+  const left = node.offsetLeft;
+  const right = left + node.offsetWidth;
+  const viewLeft = container.scrollLeft;
+  const viewRight = viewLeft + container.clientWidth;
+  if (left < viewLeft) container.scrollTo({ left: left, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  else if (right > viewRight) container.scrollTo({ left: right - container.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+}
+
+function installStripWheel() {
+  const container = stripScroller();
+  if (!container) return;
+  container.addEventListener(
+    'wheel',
+    (event) => {
+      if (container.scrollWidth <= container.clientWidth) return;
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (!delta) return;
+      container.scrollLeft += delta;
+      event.preventDefault();
+    },
+    { passive: false }
+  );
+}
+
 /* ---------- toolbar ---------- */
 
 function updateToolbar() {
@@ -641,6 +677,7 @@ function applyTabsState(payload) {
   updateToolbar();
   renderAdblockControls();
   renderSidebar();
+  revealActiveTab();
 }
 
 /* ---------- vertical tab sidebar ----------
@@ -1222,6 +1259,7 @@ function wire() {
 async function boot() {
   let data = null;
   try {
+    installStripWheel();
     data = await window.gb.bootstrap();
   } catch (err) {
     data = null;

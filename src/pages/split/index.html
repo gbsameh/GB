@@ -40,9 +40,14 @@
       let layout = { width: 1280, left: 0 };
       let dragging = false;
 
-      window.gbSplit.onLayout((info) => {
-        if (info) layout = info;
-      });
+      // This page is the drag gutter of a split view. Opened on its own there is
+      // no bridge, so every call is guarded and the page simply does nothing.
+      const split = window.gbSplit || null;
+      if (split) {
+        split.onLayout((info) => {
+          if (info) layout = info;
+        });
+      }
 
       gutter.addEventListener('mousedown', (event) => {
         dragging = true;
@@ -53,7 +58,7 @@
       window.addEventListener('mousemove', (event) => {
         if (!dragging || !layout.width) return;
         const ratio = (event.screenX - layout.left) / layout.width;
-        window.gbSplit.setRatio(ratio);
+        if (split) split.setRatio(ratio);
       });
 
       window.addEventListener('mouseup', () => {
@@ -62,7 +67,9 @@
         gutter.classList.remove('dragging');
       });
 
-      window.addEventListener('dblclick', () => window.gbSplit.setRatio(0.5));
+      window.addEventListener('dblclick', () => {
+        if (split) split.setRatio(0.5);
+      });
     </script>
   </body>
 </html>

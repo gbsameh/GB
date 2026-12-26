@@ -1,0 +1,42 @@
+'use strict';
+
+// The feature modules, in registration order. Each one owns one feature and
+// declares the IPC channels it registers; ipc.js checks the declarations.
+
+module.exports = [
+  require('./app'),
+  require('./assistant'),
+  require('./auto-minimize'),
+  require('./bookmarks'),
+  require('./camera'),
+  require('./download-queue'),
+  require('./downloads'),
+  require('./find'),
+  require('./focus'),
+  require('./images'),
+  require('./import'),
+  require('./lock'),
+  require('./office'),
+  require('./overlay'),
+  require('./page'),
+  require('./player'),
+  require('./read-later'),
+  require('./reader'),
+  require('./settings'),
+  require('./share'),
+  require('./shields'),
+  require('./sidebar'),
+  require('./speech'),
+  require('./split-view'),
+  require('./store'),
+  require('./tabs'),
+  require('./tools'),
+  require('./tor'),
+  require('./translate'),
+  require('./transparency'),
+  require('./updater'),
+  require('./vault'),
+  require('./video'),
+  require('./voice-note'),
+  require('./workspaces'),
+];

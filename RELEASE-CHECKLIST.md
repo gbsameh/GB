@@ -1,0 +1,48 @@
+# Release checklist
+
+Run every line before a zip. A release is only done when all of it passes.
+
+## 1. The tree
+
+- [ ] `git status` is clean, and the last commit is the change being released.
+- [ ] The version in `package.json`, `package-lock.json` and `src/main/config.js`
+      is the same number, and it is higher than the published one.
+- [ ] `build.publish[0].releaseType` is `release`.
+
+## 2. The checks
+
+- [ ] `npm run check` — every JavaScript file parses.
+- [ ] `npm test` — the suite passes: channels, shortcuts, urls, i18n, settings,
+      store, focus, one check per feature.
+
+## 3. A real launch
+
+- [ ] Start the app on a clean profile and confirm the window opens, the start
+      page loads, and the terminal shows no `[ipc]` errors.
+- [ ] Open a page, open a second tab, close it, reopen with Ctrl+Shift+T.
+- [ ] Ctrl+N opens a second window; its sidebar state is its own.
+- [ ] Open every `gb://` page in a tab and confirm no renderer error appears in
+      the log (`test/pages-smoke.sh`).
+
+## 4. Both languages, all three layouts
+
+For each of `strip`, `sidebar`, `both`, in Arabic and in English:
+
+- [ ] The tab strip draws the right number of tabs with `+` on the correct side.
+- [ ] The sidebar panel lists every tab, grouped, with the active one marked.
+- [ ] The address bar, toolbar and menus follow the language direction.
+
+## 5. The zip
+
+- [ ] Build with `NO_SYNC=1 /workspace/build-gb.sh`.
+- [ ] The zip contains full `LICENSE`, full `THIRD-PARTY-NOTICES.md`, the repo
+      `.gitignore`, and `releaseType: release` in `package.json`.
+- [ ] Diff the zip against `main` in both directions; only the intended files
+      differ, and the file count matches.
+- [ ] Every file in the zip parses.
+- [ ] Record the size and sha256 in the report.
+
+## 6. The report
+
+- [ ] What was built, and what was verified, with captures.
+- [ ] What only a real Windows machine can confirm.

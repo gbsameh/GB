@@ -22,6 +22,20 @@
   --start-glow-2: rgba(61, 220, 151, 0.08);
   --private: #b07cff;
   --radius: 9px;
+
+  /* One spacing and type scale for the whole chrome. Every gap, padding and
+     size below uses these, so the pieces keep the same rhythm. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --font-1: 11px;
+  --font-2: 12px;
+  --font-3: 12.5px;
+  --font-4: 13px;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
 }
 
 * {
@@ -82,9 +96,17 @@ button {
 #tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2);
   min-width: 0;
-  overflow: hidden;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+#tabs::-webkit-scrollbar {
+  display: none;
 }
 
 #drag-space {
@@ -118,31 +140,67 @@ button {
   color: #fff;
 }
 
+/* Keyboard focus: a ring the keyboard can follow, nothing on a mouse click. */
+.tab:focus-visible,
+.icon-btn:focus-visible,
+.win-btn:focus-visible,
+.tab .tab-close:focus-visible,
+.sidebar-row:focus-visible,
+.sidebar-mini:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  z-index: 2;
+}
+
 /* ---------- tabs ---------- */
 
 .tab {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-3);
   height: 32px;
-  padding: 0 8px 0 10px;
-  min-width: 132px;
+  padding-block: 0;
+  padding-inline: var(--space-5) var(--space-4);
+  min-width: 46px;
   max-width: 220px;
-  flex: 0 1 200px;
+  flex: 1 1 168px;
   border-radius: var(--radius);
-  background: transparent;
+  /* A filled tab, not an outline: a full strip has to read as tabs even when
+     every title is squeezed to an icon. */
+  background: color-mix(in srgb, var(--surface-2) 68%, transparent);
   color: var(--text-muted);
   overflow: hidden;
+  container-type: inline-size;
   -webkit-app-region: no-drag;
 }
 
+/* A narrow tab keeps its icon and drops the title, so a full strip stays
+   readable instead of squeezing every label to a few dots. */
+/* The query measures the tab's content box: about 20px narrower than the tab. */
+@container (max-width: 59px) {
+  .tab .tab-title {
+    display: none;
+  }
+}
+
+@container (max-width: 43px) {
+  .tab .tab-close,
+  .tab .tab-sleep {
+    display: none;
+  }
+  .tab {
+    padding-inline: var(--space-4);
+    justify-content: center;
+  }
+}
+
 .tab:hover {
-  background: var(--surface);
+  background: var(--surface-2);
   color: var(--text);
 }
 
 .tab.active {
-  background: var(--tab-active-bg);
+  background: color-mix(in srgb, var(--surface-3) 92%, var(--tab-active-bg));
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -171,9 +229,9 @@ button {
 .tab .tab-close {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -251,9 +309,9 @@ button {
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-4);
   height: 46px;
-  padding: 0 8px 6px;
+  padding: 0 var(--space-4) var(--space-3);
   background: var(--bg);
 }
 
@@ -289,7 +347,7 @@ button {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-4);
   direction: ltr;
   text-align: left;
   user-select: text;
@@ -446,9 +504,9 @@ button {
 .banner {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  font-size: 12px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--font-2);
   border-top: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
@@ -504,9 +562,9 @@ button {
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-4);
   max-height: 340px;
-  padding: 12px 14px 14px;
+  padding: var(--space-5) var(--space-5) var(--space-5);
   overflow: auto;
   border-top: 1px solid var(--border);
   background: var(--surface);
@@ -515,7 +573,7 @@ button {
 .panel-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-5);
   flex-wrap: wrap;
 }
 
@@ -523,7 +581,7 @@ button {
   flex: 0 0 auto;
   min-width: 96px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-2);
 }
 
 .panel-controls {
@@ -981,13 +1039,13 @@ html.reduce-motion *::after {
 .sidebar-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 4px;
+  gap: var(--space-4);
+  padding: 0 var(--space-2);
   flex: 0 0 auto;
 }
 
 .sidebar-title {
-  font-size: 12.5px;
+  font-size: var(--font-3);
   font-weight: 600;
   color: var(--text);
 }
