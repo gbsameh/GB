@@ -1041,6 +1041,55 @@ html.reduce-motion *::after {
   font-weight: 600;
 }
 
+/* ---------- extensions ---------- */
+
+.ext-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.ext-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--font-2);
+}
+
+.ext-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ext-name {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-meta {
+  color: var(--text-muted);
+  font-size: var(--font-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-row .toggle {
+  height: 24px;
+  padding: 0 var(--space-4);
+}
+
+.ext-empty {
+  color: var(--text-muted);
+  font-size: var(--font-2);
+}
+
 /* ---------- apps ---------- */
 
 .panel-input {

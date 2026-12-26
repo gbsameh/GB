@@ -73,6 +73,7 @@
             <span id="download-count" class="pill" hidden></span>
           </span>
           <button id="privacy-toggle" class="icon-btn" data-icon="privacy" data-i18n-title="privacy.title" aria-label="what GB remembers"></button>
+          <button id="ext-toggle" class="icon-btn" data-icon="puzzle" data-i18n-title="extensions.title" aria-label="extensions"></button>
           <button id="apps-toggle" class="icon-btn" data-icon="apps" data-i18n-title="apps.title" aria-label="apps"></button>
           <button id="notify-toggle" class="icon-btn" data-icon="bell" data-i18n-title="notifications.title" aria-label="notifications"></button>
           <button id="footprint-toggle" class="icon-btn" data-icon="chip" data-i18n-title="footprint.title" aria-label="memory and disk"></button>
@@ -206,6 +207,19 @@
           <button id="privacy-clear" class="link-btn" data-i18n="privacy.clearNow"></button>
           <span id="privacy-cleared" class="panel-hint"></span>
         </div>
+      </section>
+      <section id="ext-panel" class="panel ext-panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="extensions.addLabel"></span>
+          <div class="panel-controls">
+            <button id="ext-add" class="toggle" data-i18n="extensions.add"></button>
+            <span id="ext-status" class="panel-hint"></span>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-hint" data-i18n="extensions.limit"></span>
+        </div>
+        <div id="ext-list" class="ext-list"></div>
       </section>
       <section id="apps-panel" class="panel apps-panel" hidden>
         <div class="panel-row">

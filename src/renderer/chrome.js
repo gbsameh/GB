@@ -385,6 +385,94 @@ function installPrivacy() {
   }
 }
 
+/* ---------- extensions ---------- */
+
+// Experimental: a folder with a manifest, loaded into the browser. The panel is
+// deliberately plain about the ceiling - it says what is loaded, what is on, and
+// what an extension cannot do here - because a half-working extension presented
+// as a working one is worse than an honest list.
+
+async function renderExtensions() {
+  const result = await window.gb.extensions.list();
+  if (!result || !result.ok) return;
+  const list = el('ext-list');
+  list.textContent = '';
+  if (!result.extensions.length) {
+    const empty = document.createElement('div');
+    empty.className = 'ext-empty';
+    empty.textContent = t('extensions.empty');
+    list.appendChild(empty);
+    return;
+  }
+  for (const item of result.extensions) {
+    const row = document.createElement('div');
+    row.className = 'ext-row';
+    const text = document.createElement('div');
+    text.className = 'ext-text';
+    const name = document.createElement('span');
+    name.className = 'ext-name';
+    name.textContent = item.name;
+    const meta = document.createElement('span');
+    meta.className = 'ext-meta';
+    const bits = [];
+    if (item.version) bits.push(t('extensions.version') + ' ' + item.version);
+    bits.push(t('extensions.manifest') + ' ' + (item.manifestVersion || '?'));
+    if (item.contentScripts) bits.push(item.contentScripts + ' ' + t('extensions.scripts'));
+    if (item.missing) bits.push(t('extensions.missing'));
+    else if (item.error) bits.push(item.error);
+    meta.textContent = bits.join(' · ');
+    meta.title = item.path;
+    text.appendChild(name);
+    text.appendChild(meta);
+    row.appendChild(text);
+
+    const toggle = document.createElement('button');
+    const isOn = item.enabled && item.loaded;
+    toggle.className = 'toggle' + (isOn ? ' on' : '');
+    toggle.textContent = isOn ? t('extensions.on') : t('extensions.off');
+    toggle.addEventListener('click', async () => {
+      await window.gb.extensions.toggle(item.path, !(item.enabled && item.loaded));
+      renderExtensions();
+    });
+    row.appendChild(toggle);
+
+    if (item.popup) {
+      const popup = document.createElement('button');
+      popup.className = 'toggle';
+      popup.textContent = t('extensions.popup');
+      popup.addEventListener('click', () => window.gb.extensions.popup(item.path));
+      row.appendChild(popup);
+    }
+
+    const remove = document.createElement('button');
+    remove.className = 'link-btn';
+    remove.textContent = t('extensions.remove');
+    remove.addEventListener('click', async () => {
+      await window.gb.extensions.remove(item.path);
+      renderExtensions();
+    });
+    row.appendChild(remove);
+    list.appendChild(row);
+  }
+}
+
+function installExtensions() {
+  const toggle = el('ext-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('extensions'));
+  el('ext-add').addEventListener('click', async () => {
+    const button = el('ext-add');
+    button.disabled = true;
+    const result = await window.gb.extensions.add();
+    button.disabled = false;
+    const status = el('ext-status');
+    if (!result || result.ok) status.textContent = result && result.ok ? t('extensions.added') : '';
+    else if (result.error === 'no-manifest') status.textContent = t('extensions.noManifest');
+    else if (result.error === 'canceled') status.textContent = '';
+    else status.textContent = result.error || t('extensions.failed');
+    renderExtensions();
+  });
+}
+
 /* ---------- apps ---------- */
 
 // A site in its own window. The panel installs the page he is on, lists what is
@@ -1171,6 +1259,7 @@ function openPanel(name) {
     privacy: el('privacy-panel'),
     notify: el('notify-panel'),
     apps: el('apps-panel'),
+    extensions: el('ext-panel'),
   };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
@@ -1182,6 +1271,7 @@ function openPanel(name) {
   if (name === 'privacy' && el('privacy-panel') && !el('privacy-panel').hidden) renderPrivacy();
   if (name === 'notify' && el('notify-panel') && !el('notify-panel').hidden) renderNotify();
   if (name === 'apps' && el('apps-panel') && !el('apps-panel').hidden) renderApps();
+  if (name === 'extensions' && el('ext-panel') && !el('ext-panel').hidden) renderExtensions();
 }
 
 /* ---------- state from main ---------- */
@@ -1621,6 +1711,7 @@ function wire() {
   installPrivacy();
   installNotify();
   installApps();
+  installExtensions();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());

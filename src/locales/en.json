@@ -974,5 +974,23 @@
     "shortcutMade": "The shortcut is on the desktop.",
     "shortcutFailed": "Could not create the shortcut.",
     "remove": "Remove"
+  },
+  "extensions": {
+    "title": "Extensions (experimental)",
+    "addLabel": "Load an extension from a folder",
+    "add": "Choose folder",
+    "added": "Loaded.",
+    "noManifest": "That folder has no manifest.json.",
+    "failed": "Could not load it.",
+    "limit": "Experimental: content scripts and an extension's own page work. What does not: a button in GB's toolbar, installing from the Chrome Web Store, and many chrome.* services that larger extensions depend on.",
+    "empty": "No extensions loaded.",
+    "version": "version",
+    "manifest": "manifest",
+    "scripts": "scripts",
+    "missing": "folder is gone",
+    "on": "On",
+    "off": "Off",
+    "popup": "Open its page",
+    "remove": "Remove"
   }
 }

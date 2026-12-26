@@ -77,7 +77,31 @@ function electronStub(userData) {
     MenuItem: function MenuItem() {},
     dialog: { showOpenDialog: () => Promise.resolve({ canceled: true, filePaths: [] }), showSaveDialog: () => Promise.resolve({ canceled: true }) },
     shell: { openExternal: () => Promise.resolve(), openPath: () => Promise.resolve(''), showItemInFolder: noop },
-    session: { defaultSession: { webRequest: { onBeforeRequest: noop }, setPermissionRequestHandler: noop, cookies: { get: () => Promise.resolve([]) } } },
+    session: {
+      defaultSession: {
+        webRequest: { onBeforeRequest: noop },
+        setPermissionRequestHandler: noop,
+        setPermissionCheckHandler: noop,
+        cookies: { get: () => Promise.resolve([]) },
+        // A tiny extension registry, so the extension checks can load, list and
+        // remove without a browser.
+        _extensions: new Map(),
+        loadExtension(dir) {
+          const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+          const extension = { id: 'ext-' + Math.random().toString(36).slice(2, 10), path: dir, name: manifest.name, manifest };
+          this._extensions.set(dir, extension);
+          return extension;
+        },
+        getAllExtensions() {
+          return Array.from(this._extensions.values());
+        },
+        removeExtension(id) {
+          for (const [dir, extension] of this._extensions) {
+            if (extension.id === id) this._extensions.delete(dir);
+          }
+        },
+      },
+    },
     clipboard: { writeText: noop, readText: () => '', writeImage: noop },
     nativeTheme: { shouldUseDarkColors: true, on: noop, themeSource: 'dark' },
     screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 1440, height: 900 } }), getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }) },

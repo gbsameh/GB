@@ -161,6 +161,14 @@ contextBridge.exposeInMainWorld('gb', {
     clear: () => invoke('privacy:clear'),
   },
 
+  extensions: {
+    list: () => invoke('ext:list'),
+    add: () => invoke('ext:add'),
+    toggle: (path, enabled) => invoke('ext:toggle', { path, enabled: enabled === true }),
+    remove: (path) => invoke('ext:remove', { path }),
+    popup: (path) => invoke('ext:popup', { path }),
+  },
+
   apps: {
     list: () => invoke('apps:list'),
     install: (payload) => invoke('apps:install', payload || {}),

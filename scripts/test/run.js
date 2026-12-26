@@ -25,6 +25,7 @@ const CHECKS = [
   'notifications',
   'apps',
   'user-agent',
+  'extensions',
 ];
 
 async function main() {

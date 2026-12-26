@@ -17,6 +17,7 @@ const floating = require('./floating-video');
 const debug = require('./debug');
 const updater = require('./updater');
 const userAgent = require('./user-agent');
+const extensions = require('./extensions');
 const tools = require('./tools');
 const store = require('./store');
 const downloadQueue = require('./download-queue');
@@ -139,6 +140,14 @@ if (!gotLock) {
     }
 
     if (debug.enabled() && entry) require('./debug-hooks').run(entry);
+
+    // Extensions that were on last time come back before the first page loads,
+    // so a content script is in place on the first visit.
+    try {
+      extensions.loadAtStartup();
+    } catch (err) {
+      console.error('[extensions] could not load at startup', err && err.message);
+    }
 
     require('./vault').prime().catch(() => {});
 

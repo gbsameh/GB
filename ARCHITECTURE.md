@@ -70,6 +70,7 @@ the actual work and are required by the features that need them.
 | `notifications.js` | what a site may raise, and the two routes an alert can take |
 | `apps.js` | a site in its own window: installing, launching, the two switches and the shortcuts |
 | `user-agent.js` | the one identity every window reports to a site |
+| `extensions.js` | experimental extensions: the list, the switch, removal and the folder picker |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -176,6 +177,18 @@ Electron identity outright - WhatsApp Web shows a "use Chrome" wall instead of
 its page. Because it is the fallback rather than a per-window override, tabs,
 app windows, popups and service workers all report the same thing, and no window
 can drift back to the Electron string.
+
+## Extensions
+
+`extensions.js` keeps a list (`extensions.json` in the user-data folder) of
+folders the user loaded, and puts the enabled ones into the browser session with
+Electron's own extension engine. Turning one off unloads it and remembers that;
+removing it unloads it and forgets the folder without ever deleting it. Because
+the engine is Electron's, a content script and an extension's own page work and
+most of the rest does not: there is no toolbar button wired to GB's chrome, no
+Chrome Web Store install, and only the `chrome.*` surface Electron implements.
+The panel says this in one line rather than leaving him to discover it. Manifest
+v2 extensions load today but Chrome is retiring them, and v3 support is partial.
 
 ## Known weak spots
 

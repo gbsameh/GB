@@ -13,6 +13,7 @@ module.exports = [
   require('./camera'),
   require('./download-queue'),
   require('./downloads'),
+  require('./extensions'),
   require('./find'),
   require('./focus'),
   require('./footprint'),

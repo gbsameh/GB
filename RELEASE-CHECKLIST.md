@@ -23,6 +23,8 @@ Run every line before a zip. A release is only done when all of it passes.
 - [ ] Ctrl+N opens a second window; its sidebar state is its own.
 - [ ] Open every `gb://` page in a tab and confirm no renderer error appears in
       the log (`test/pages-smoke.sh`).
+- [ ] Extensions: load a folder, see it listed, turn it off and on, open its
+      page, remove it, and confirm the folder is still on disk afterwards.
 - [ ] Identity: a normal tab reports a user agent with no Electron and no GB
       token (WhatsApp Web loads its sign-in page instead of a "use Chrome" wall).
 - [ ] Apps: install the page in front of you, open it in a window with no tabs
