@@ -496,12 +496,15 @@ function broadcastAdblock() {
 
 function sendToWindowOfWebContents(webContentsId, channel, payload) {
   const entry = entryOfWebContentsByWebContentsId(webContentsId);
-  if (entry) send(entry, channel, payload);
+  if (!entry) return false;
+  send(entry, channel, payload);
+  return true;
 }
 
 function entryOfWebContentsByWebContentsId(id) {
   for (const entry of windows.values()) {
     if (entry.win.isDestroyed()) continue;
+    if (entry.win.webContents && entry.win.webContents.id === id) return entry;
     for (const tab of entry.tabs.tabs.values()) {
       if (tab.webContents && tab.webContents.id === id) return entry;
     }

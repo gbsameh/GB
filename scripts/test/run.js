@@ -26,6 +26,7 @@ const CHECKS = [
   'apps',
   'user-agent',
   'extensions',
+  'palette',
 ];
 
 async function main() {

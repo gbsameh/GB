@@ -133,6 +133,12 @@ const SCHEMA = {
       sites: { type: 'sites', default: {}, maxEntries: 400 },
     },
   },
+  palette: {
+    type: 'object',
+    fields: {
+      shortcut: { type: 'string', default: 'CommandOrControl+Shift+K', maxLength: 40 },
+    },
+  },
   shields: { type: 'object', fields: SHIELD_FIELDS },
   siteOverrides: { type: 'map', default: {}, maxEntries: 400 },
   downloads: {

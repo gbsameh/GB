@@ -142,6 +142,20 @@
         <div id="job-list" class="jobs"></div>
       </section>
 
+      <div id="palette" class="palette" hidden>
+        <div class="palette-box">
+          <input
+            id="palette-input"
+            class="palette-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="command palette"
+          />
+          <div id="palette-list" class="palette-list"></div>
+          <div class="palette-foot"><span id="palette-hint" class="palette-hint"></span></div>
+        </div>
+      </div>
       <section id="settings-panel" class="panel" hidden>
         <div class="panel-row">
           <span class="panel-label" data-i18n="settings.appearance"></span>
@@ -154,6 +168,13 @@
         <div class="panel-row">
           <span class="panel-label" data-i18n="settings.language"></span>
           <div id="language-options" class="segmented"></div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="palette.shortcutLabel"></span>
+          <div class="panel-controls">
+            <input id="palette-shortcut" class="panel-input" type="text" maxlength="40" />
+            <span id="palette-shortcut-status" class="panel-hint"></span>
+          </div>
         </div>
         <div class="panel-row">
           <span class="panel-label" data-i18n="shield.label"></span>
@@ -345,5 +366,6 @@
     </aside>
     <script src="icons.js"></script>
     <script src="chrome.js"></script>
+    <script src="palette.js"></script>
   </body>
 </html>

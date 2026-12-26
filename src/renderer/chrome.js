@@ -385,6 +385,29 @@ function installPrivacy() {
   }
 }
 
+/* ---------- command palette ---------- */
+
+// The palette draws its own overlay; it borrows the translator, the panel
+// opener and the tab list from here rather than keeping a second copy.
+
+function installPaletteSettings() {
+  const input = el('palette-shortcut');
+  if (!input) return;
+  window.gb.palette.state().then((result) => {
+    if (result && result.ok) input.value = result.shortcut;
+  });
+  input.addEventListener('change', async () => {
+    const result = await window.gb.palette.setShortcut(input.value);
+    const status = el('palette-shortcut-status');
+    if (result && result.ok) {
+      input.value = result.shortcut;
+      if (status) status.textContent = t('palette.saved');
+    } else if (status) {
+      status.textContent = t(result && result.error === 'clash' ? 'palette.clash' : 'palette.badShortcut');
+    }
+  });
+}
+
 /* ---------- extensions ---------- */
 
 // Experimental: a folder with a manifest, loaded into the browser. The panel is
@@ -1712,6 +1735,7 @@ function wire() {
   installNotify();
   installApps();
   installExtensions();
+  installPaletteSettings();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());
@@ -1944,6 +1968,15 @@ function addressIsEmpty() {
   const address = el('address');
   return address && !address.value;
 }
+
+// What the command palette borrows: one translator, one panel opener, the live
+// tab list. Nothing else of the chrome is reachable from there.
+window.gbChrome = {
+  t: t,
+  openPanel: openPanel,
+  tabs: () => state.tabs.slice(),
+  activeId: () => state.activeId,
+};
 
 boot().catch((err) => {
   console.error('chrome boot failed', err && err.stack ? err.stack : err);

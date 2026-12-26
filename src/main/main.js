@@ -18,6 +18,7 @@ const debug = require('./debug');
 const updater = require('./updater');
 const userAgent = require('./user-agent');
 const extensions = require('./extensions');
+const palette = require('./palette');
 const tools = require('./tools');
 const store = require('./store');
 const downloadQueue = require('./download-queue');
@@ -95,6 +96,10 @@ if (!gotLock) {
     }
 
     ipc.register();
+
+    // The palette's shortcut: one listener that covers every window GB creates,
+    // installed before the first one exists.
+    palette.install();
 
     // Auto-minimize when idle: the watcher runs from the first window on, and
     // does nothing at all while the setting is off.

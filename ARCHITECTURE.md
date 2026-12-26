@@ -71,6 +71,7 @@ the actual work and are required by the features that need them.
 | `apps.js` | a site in its own window: installing, launching, the two switches and the shortcuts |
 | `user-agent.js` | the one identity every window reports to a site |
 | `extensions.js` | experimental extensions: the list, the switch, removal and the folder picker |
+| `palette.js` | the command palette: the shortcut it answers to, what it lists, and the window space it borrows while open |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -130,6 +131,16 @@ cleared from the memory panel without touching anything the user keeps. The
 memory panel reports GB's own processes, from Electron's metrics.
 
 ## What is remembered
+
+`palette.js` is the one place that answers the palette shortcut and decides how
+much of the window it takes while it is open. The page is a native view above
+the chrome document, so the palette cannot simply float over it: while the
+palette is open the chrome takes the whole window and the page view steps out of
+the way, and closing puts the measured chrome height back. The window's 400px
+chrome ceiling exists to keep a broken layout from eating the window; the
+palette is the one caller allowed past it, and it asks through the same
+`setChromeHeight` call with an explicit flag. The matching rules and the list
+itself live in `src/renderer/palette.js`, which never touches IPC directly.
 
 `privacy.js` is the one place that decides what survives a visit. Browsing
 history and the download list are off by default; the store refuses a history

@@ -8,7 +8,7 @@ module.exports = {
   APP_NAME: 'GB',
   APP_NAME_AR: 'GB',
   APP_ID: 'com.gb.browser',
-  VERSION: '2.6.0',
+  VERSION: '2.7.0',
 
   // Where a new tab starts. Local page, no network needed.
   HOME_URL: 'gb://start/',

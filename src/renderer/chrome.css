@@ -1041,6 +1041,118 @@ html.reduce-motion *::after {
   font-weight: 600;
 }
 
+/* ---------- command palette ---------- */
+
+/* The page is a native view above this document, so a palette drawn here can
+   only be seen if the page steps out of the way: while it is open the chrome
+   takes the whole window and the page view shrinks to nothing, exactly like a
+   panel does. */
+body.palette-open #chrome {
+  min-height: 100vh;
+}
+
+
+.palette {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(6, 9, 13, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.palette[hidden] {
+  display: none;
+}
+
+.palette-box {
+  width: min(640px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.palette-input {
+  height: 46px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 var(--space-6);
+  font-size: 15px;
+  outline: none;
+}
+
+.palette-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 0;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  cursor: pointer;
+  font-size: var(--font-4);
+}
+
+.palette-row.is-active {
+  background: var(--accent-soft);
+}
+
+.palette-title {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+
+.palette-subtitle {
+  color: var(--text-muted);
+  font-size: var(--font-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.palette-kind {
+  color: var(--text-muted);
+  font-size: var(--font-1);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px var(--space-3);
+  flex: 0 0 auto;
+}
+
+.palette-empty {
+  padding: var(--space-4) var(--space-6);
+  color: var(--text-muted);
+  font-size: var(--font-2);
+}
+
+.palette-foot {
+  border-top: 1px solid var(--border);
+  padding: var(--space-2) var(--space-6);
+}
+
+.palette-hint {
+  color: var(--text-muted);
+  font-size: var(--font-1);
+}
+
 /* ---------- extensions ---------- */
 
 .ext-list {

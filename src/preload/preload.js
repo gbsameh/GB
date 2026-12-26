@@ -161,6 +161,13 @@ contextBridge.exposeInMainWorld('gb', {
     clear: () => invoke('privacy:clear'),
   },
 
+  palette: {
+    state: () => invoke('palette:state'),
+    setShortcut: (shortcut) => invoke('palette:set-shortcut', { shortcut }),
+    space: (open) => invoke('palette:space', { open: open === true }),
+    onToggle: subscribe('palette:toggle'),
+  },
+
   extensions: {
     list: () => invoke('ext:list'),
     add: () => invoke('ext:add'),

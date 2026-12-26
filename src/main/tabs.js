@@ -388,9 +388,13 @@ class TabManager extends EventEmitter {
     this.emitChange();
   }
 
-  setChromeHeight(height) {
+  // The 400px ceiling keeps a broken layout from eating the window. The command
+  // palette is the one caller allowed past it: it covers the window on purpose,
+  // and the page steps out of the way while it is open.
+  setChromeHeight(height, allowFull) {
     const value = Number(height);
-    if (!Number.isFinite(value) || value < 0 || value > 400) return;
+    const ceiling = allowFull === true ? 10000 : 400;
+    if (!Number.isFinite(value) || value < 0 || value > ceiling) return;
     if (Math.abs(value - this.chromeHeight) < 1) return;
     this.chromeHeight = value;
     if (!this.videoFullscreen) this.savedChromeHeight = value;

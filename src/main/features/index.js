@@ -23,6 +23,7 @@ module.exports = [
   require('./notifications'),
   require('./office'),
   require('./overlay'),
+  require('./palette'),
   require('./page'),
   require('./player'),
   require('./privacy'),
