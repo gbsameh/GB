@@ -11,6 +11,7 @@ const i18n = require('./i18n');
 const themes = require('./themes');
 const settings = require('./settings');
 const adblock = require('./adblock');
+const apps = require('./apps');
 const tor = require('./tor');
 const media = require('./media-sniffer');
 const notifications = require('./notifications');
@@ -69,6 +70,11 @@ function prepareSession(ses, options = {}) {
   if (options.tor) return; // the Tor session installs its own guards
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     if (permission === 'notifications') {
+      // An app window can be told not to notify at all, whatever the site is.
+      if (!apps.notificationsAllowedFor(contents)) {
+        callback(false);
+        return;
+      }
       // A site asks once. The answer is remembered per site, so a site that was
       // allowed keeps working and a site that was blocked stays blocked.
       const origin = (details && details.requestingUrl) || (contents && contents.getURL ? contents.getURL() : '');
@@ -82,6 +88,7 @@ function prepareSession(ses, options = {}) {
   });
   ses.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
     if (permission === 'notifications') {
+      if (!apps.notificationsAllowedFor(contents)) return false;
       return notifications.allowed(requestingOrigin || (contents && contents.getURL ? contents.getURL() : ''));
     }
     return ALLOWED_PERMISSIONS.has(permission);

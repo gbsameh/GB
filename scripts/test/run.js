@@ -23,6 +23,7 @@ const CHECKS = [
   'footprint',
   'privacy',
   'notifications',
+  'apps',
 ];
 
 async function main() {

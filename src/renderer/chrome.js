@@ -385,6 +385,128 @@ function installPrivacy() {
   }
 }
 
+/* ---------- apps ---------- */
+
+// A site in its own window. The panel installs the page he is on, lists what is
+// installed, and holds the two switches that matter: start at login, and whether
+// the app's notifications use the route chosen in the notification panel.
+
+function appIcon(app) {
+  const node = document.createElement('img');
+  node.className = 'app-icon';
+  node.alt = '';
+  node.src = app.url + '/favicon.ico';
+  node.addEventListener('error', () => {
+    const letter = document.createElement('span');
+    letter.className = 'app-letter';
+    letter.textContent = (app.name || app.host || '?').slice(0, 1).toUpperCase();
+    if (node.parentNode) node.parentNode.replaceChild(letter, node);
+  });
+  return node;
+}
+
+function appButton(label, onClick, on) {
+  const button = document.createElement('button');
+  button.className = 'toggle' + (on ? ' on' : '');
+  button.textContent = t(label);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+async function renderApps() {
+  const result = await window.gb.apps.list();
+  if (!result || !result.ok) return;
+  const input = el('apps-name');
+  const installable = !!result.current.host;
+  if (document.activeElement !== input) {
+    input.value = installable ? result.current.name || result.current.host : '';
+  }
+  input.disabled = !installable;
+  el('apps-install').disabled = !installable;
+  el('apps-current').textContent = installable
+    ? t('apps.fromPage').replace('{host}', result.current.host)
+    : t('apps.notInstallable');
+
+  const list = el('apps-list');
+  list.textContent = '';
+  if (!result.apps.length) {
+    const empty = document.createElement('div');
+    empty.className = 'apps-empty';
+    empty.textContent = t('apps.empty');
+    list.appendChild(empty);
+    return;
+  }
+  for (const app of result.apps) {
+    const row = document.createElement('div');
+    row.className = 'app-row';
+    row.appendChild(appIcon(app));
+    const text = document.createElement('div');
+    text.className = 'app-text';
+    const name = document.createElement('span');
+    name.className = 'app-name';
+    name.textContent = app.name;
+    const host = document.createElement('span');
+    host.className = 'app-host';
+    host.textContent = app.host;
+    text.appendChild(name);
+    text.appendChild(host);
+    row.appendChild(text);
+    row.appendChild(appButton('apps.open', () => window.gb.apps.open(app.id), false));
+    row.appendChild(
+      appButton(
+        'apps.startOnLogin',
+        async () => {
+          await window.gb.apps.update(app.id, { startOnLogin: !app.startOnLogin });
+          renderApps();
+        },
+        app.startOnLogin
+      )
+    );
+    row.appendChild(
+      appButton(
+        'apps.notify',
+        async () => {
+          await window.gb.apps.update(app.id, { notifications: !app.notifications });
+          renderApps();
+        },
+        app.notifications
+      )
+    );
+    if (result.canShortcut) {
+      row.appendChild(
+        appButton('apps.shortcut', async () => {
+          const made = await window.gb.apps.shortcut(app.id, 'desktop');
+          el('apps-current').textContent = made && made.ok ? t('apps.shortcutMade') : t('apps.shortcutFailed');
+        }, false)
+      );
+    }
+    const remove = document.createElement('button');
+    remove.className = 'link-btn';
+    remove.textContent = t('apps.remove');
+    remove.addEventListener('click', async () => {
+      await window.gb.apps.remove(app.id);
+      renderApps();
+    });
+    row.appendChild(remove);
+    list.appendChild(row);
+  }
+}
+
+function installApps() {
+  const toggle = el('apps-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('apps'));
+  const install = async () => {
+    const result = await window.gb.apps.list();
+    if (!result || !result.ok || !result.current.host) return;
+    await window.gb.apps.install({ url: result.current.url, name: el('apps-name').value });
+    renderApps();
+  };
+  el('apps-install').addEventListener('click', install);
+  el('apps-name').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') install();
+  });
+}
+
 /* ---------- notifications ---------- */
 
 // Where an alert appears, how big it is, how long it stays and what it sounds
@@ -1048,6 +1170,7 @@ function openPanel(name) {
     footprint: el('footprint-panel'),
     privacy: el('privacy-panel'),
     notify: el('notify-panel'),
+    apps: el('apps-panel'),
   };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
@@ -1058,6 +1181,7 @@ function openPanel(name) {
   if (name === 'footprint' && el('footprint-panel') && !el('footprint-panel').hidden) renderFootprint();
   if (name === 'privacy' && el('privacy-panel') && !el('privacy-panel').hidden) renderPrivacy();
   if (name === 'notify' && el('notify-panel') && !el('notify-panel').hidden) renderNotify();
+  if (name === 'apps' && el('apps-panel') && !el('apps-panel').hidden) renderApps();
 }
 
 /* ---------- state from main ---------- */
@@ -1496,6 +1620,7 @@ function wire() {
   installFootprint();
   installPrivacy();
   installNotify();
+  installApps();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());

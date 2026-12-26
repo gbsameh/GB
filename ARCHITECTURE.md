@@ -68,6 +68,7 @@ the actual work and are required by the features that need them.
 | `footprint.js` | measured memory and disk, and clearing the caches that rebuild |
 | `privacy.js` | what GB keeps between visits, and the gate every history write goes through |
 | `notifications.js` | what a site may raise, and the two routes an alert can take |
+| `apps.js` | a site in its own window: installing, launching, the two switches and the shortcuts |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -150,6 +151,20 @@ which draws GB's own window at the chosen corner, width, sound and duration.
 Alerts a service worker raises while the site is closed never reach the patch;
 those go through Windows, which is why the panel says so rather than implying
 otherwise.
+
+## Apps
+
+`apps.js` keeps one list (`apps.json` in the user-data folder) of the sites
+installed as apps: a name, the site, the page it starts on, and two switches.
+One site is one app, so installing the same site again renames it instead of
+adding a second entry. An app window is an ordinary window on the browser's own
+session, which is what makes a sign-in made in the browser work inside the app
+and survive a restart; removing an app deletes the entry and closes the window
+and touches nothing else. App windows answer sites with a plain Chrome user
+agent, because several sites refuse an Electron identity outright - WhatsApp Web
+is one of them, and it shows a "use Chrome" wall until the identity is clean.
+`--gb-app=<id>` opens a single app (that is what a desktop shortcut runs) and
+`--gb-apps-startup` opens the apps that asked to start with Windows.
 
 ## Known weak spots
 

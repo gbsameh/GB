@@ -1041,6 +1041,93 @@ html.reduce-motion *::after {
   font-weight: 600;
 }
 
+/* ---------- apps ---------- */
+
+.panel-input {
+  height: 28px;
+  min-width: 180px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--font-2);
+}
+
+.panel-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--font-2);
+}
+
+.app-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--surface-3);
+  object-fit: contain;
+  flex: 0 0 26px;
+}
+
+.app-letter {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  flex: 0 0 26px;
+}
+
+.app-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.app-name {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-host {
+  color: var(--text-muted);
+  font-size: var(--font-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-row .toggle {
+  height: 24px;
+  padding: 0 var(--space-4);
+}
+
+.apps-empty {
+  color: var(--text-muted);
+  font-size: var(--font-2);
+}
+
 /* ---------- notifications ---------- */
 
 .notify-corners {

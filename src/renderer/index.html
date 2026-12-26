@@ -73,6 +73,7 @@
             <span id="download-count" class="pill" hidden></span>
           </span>
           <button id="privacy-toggle" class="icon-btn" data-icon="privacy" data-i18n-title="privacy.title" aria-label="what GB remembers"></button>
+          <button id="apps-toggle" class="icon-btn" data-icon="apps" data-i18n-title="apps.title" aria-label="apps"></button>
           <button id="notify-toggle" class="icon-btn" data-icon="bell" data-i18n-title="notifications.title" aria-label="notifications"></button>
           <button id="footprint-toggle" class="icon-btn" data-icon="chip" data-i18n-title="footprint.title" aria-label="memory and disk"></button>
           <button id="quality-toggle" class="icon-btn" data-icon="gauge" data-i18n-title="quality.title" aria-label="video quality"></button>
@@ -205,6 +206,19 @@
           <button id="privacy-clear" class="link-btn" data-i18n="privacy.clearNow"></button>
           <span id="privacy-cleared" class="panel-hint"></span>
         </div>
+      </section>
+      <section id="apps-panel" class="panel apps-panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="apps.installLabel"></span>
+          <div class="panel-controls">
+            <input id="apps-name" class="panel-input" type="text" maxlength="60" />
+            <button id="apps-install" class="toggle" data-i18n="apps.install"></button>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span id="apps-current" class="panel-hint"></span>
+        </div>
+        <div id="apps-list" class="apps-list"></div>
       </section>
       <section id="notify-panel" class="panel notify-panel" hidden>
         <div class="panel-row">

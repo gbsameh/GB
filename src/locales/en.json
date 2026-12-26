@@ -959,5 +959,20 @@
     "sound_ding": "Ding",
     "sound_pop": "Pop",
     "sound_none": "No sound"
+  },
+  "apps": {
+    "title": "Apps",
+    "installLabel": "Install this page as an app",
+    "install": "Install",
+    "fromPage": "{host} will open in its own window, with no tabs and no address bar.",
+    "notInstallable": "This page is not a site. Open one first, then install it.",
+    "empty": "No apps installed yet.",
+    "open": "Open",
+    "startOnLogin": "Start with Windows",
+    "notify": "Notifications",
+    "shortcut": "Desktop shortcut",
+    "shortcutMade": "The shortcut is on the desktop.",
+    "shortcutFailed": "Could not create the shortcut.",
+    "remove": "Remove"
   }
 }

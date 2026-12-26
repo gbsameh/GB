@@ -8,6 +8,7 @@ const { app, Menu, nativeTheme } = require('electron');
 const config = require('./config');
 const themes = require('./themes');
 const adblock = require('./adblock');
+const apps = require('./apps');
 const downloads = require('./downloads');
 const startPage = require('./start-page');
 const ipc = require('./ipc');
@@ -58,7 +59,10 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    // A shortcut for an app asks for that app, not for the browser window.
+    const wanted = apps.requestedFromArgv(argv);
+    if (wanted && apps.open(wanted).ok) return;
     const entry = browserWindows.firstWindow();
     if (!entry) return;
     if (entry.win.isMinimized()) entry.win.restore();
@@ -99,7 +103,22 @@ if (!gotLock) {
     // instead of the browser, and every window stays hidden behind it.
     const lockWindow = require('./lock-window');
     const locked = lockWindow.start();
-    const entry = locked ? null : await browserWindows.createBrowserWindow({ incognito: false });
+    // Three ways in: a shortcut naming one app, a start at login for the apps
+    // that asked for it, or the ordinary browser window.
+    const requestedApp = apps.requestedFromArgv(process.argv);
+    const loginStart = apps.wantsStartupApps(process.argv);
+    let entry = null;
+    if (!locked) {
+      if (requestedApp && apps.get(requestedApp)) {
+        apps.open(requestedApp);
+      } else if (loginStart) {
+        const startup = apps.startupApps();
+        for (const item of startup) apps.open(item.id);
+        if (!startup.length) entry = await browserWindows.createBrowserWindow({ incognito: false });
+      } else {
+        entry = await browserWindows.createBrowserWindow({ incognito: false });
+      }
+    }
 
     // After an update restart, the pages that were open come back. Only the
     // updater's own restart writes that list, so a normal launch is unaffected.

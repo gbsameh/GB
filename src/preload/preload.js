@@ -161,6 +161,15 @@ contextBridge.exposeInMainWorld('gb', {
     clear: () => invoke('privacy:clear'),
   },
 
+  apps: {
+    list: () => invoke('apps:list'),
+    install: (payload) => invoke('apps:install', payload || {}),
+    update: (id, patch) => invoke('apps:update', { id, patch: patch || {} }),
+    remove: (id) => invoke('apps:remove', { id }),
+    open: (id) => invoke('apps:open', { id }),
+    shortcut: (id, where) => invoke('apps:shortcut', { id, where }),
+  },
+
   notify: {
     state: () => invoke('notify:state'),
     set: (payload) => invoke('notify:set', payload || {}),
