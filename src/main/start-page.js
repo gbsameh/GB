@@ -29,6 +29,7 @@ const PAGE_HOSTS = {
   workspaces: path.join(PAGES_DIR, 'workspaces'),
   readlater: path.join(PAGES_DIR, 'readlater'),
   camera: path.join(PAGES_DIR, 'camera'),
+  import: path.join(PAGES_DIR, 'import'),
   focus: path.join(PAGES_DIR, 'focus'),
 };
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>GB</title>
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="meta">
+          <h1 id="title"></h1>
+          <p id="subtitle"></p>
+        </div>
+        <button id="rescan" class="ghost"></button>
+      </header>
+
+      <p class="note" id="hint"></p>
+      <p class="note" id="empty" hidden></p>
+
+      <div id="browsers"></div>
+
+      <div class="row actions">
+        <button id="run" class="primary" disabled></button>
+        <span id="progress" class="hint" hidden></span>
+      </div>
+
+      <div id="results" class="card results" hidden>
+        <h2 id="results-title"></h2>
+        <div id="results-body"></div>
+      </div>
+
+      <section class="card">
+        <h2 id="passwords-title"></h2>
+        <p id="passwords-body"></p>
+        <ol id="passwords-steps" class="steps"></ol>
+        <div class="row">
+          <button id="passwords-csv" class="primary"></button>
+        </div>
+        <p id="passwords-result" class="hint" hidden></p>
+      </section>
+
+      <p id="footer" class="note"></p>
+    </div>
+    <script src="page.js"></script>
+  </body>
+</html>

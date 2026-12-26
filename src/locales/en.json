@@ -233,7 +233,20 @@
     "reduceMotionHint": "Turns off interface animations and transitions.",
     "virtualCamera": "Virtual camera",
     "virtualCameraHint": "Play a video from your PC as a camera in any other app, through free OBS.",
-    "virtualCameraOpen": "Open the camera page"
+    "virtualCameraOpen": "Open the camera page",
+    "importBrowser": "Import from another browser",
+    "importBrowserHint": "Bring bookmarks, history and passwords over from Chrome, Edge or Brave.",
+    "importBrowserOpen": "Open the import page",
+    "tabsLayout": "Tab layout",
+    "tabsLayoutHint": "The horizontal strip, the vertical sidebar, or both. The strip is the default.",
+    "tabsLayoutStrip": "Strip",
+    "tabsLayoutSidebar": "Sidebar",
+    "tabsLayoutBoth": "Both",
+    "sidebarSide": "Sidebar position",
+    "sidebarSideHint": "Automatic puts it on the right in Arabic and on the left in English.",
+    "sidebarAuto": "Automatic",
+    "sidebarLeft": "Left",
+    "sidebarRight": "Right"
   },
   "tor": {
     "label": "Tor",
@@ -812,5 +825,56 @@
       "camera-folder-empty": "There are no video files in that folder.",
       "obs-no-scene": "There is no scene in OBS."
     }
+  },
+  "import": {
+    "title": "Import from another browser",
+    "subtitle": "Bring bookmarks and history over from Chrome, Edge or Brave.",
+    "hint": "GB reads the other browsers' files read-only, and copies each database to a temporary folder before reading it. Nothing is imported until you press the import button.",
+    "empty": "No other browser was found on this PC.",
+    "rescan": "Scan again",
+    "run": "Import what I selected",
+    "scanning": "Scanning…",
+    "working": "Importing {index} of {total}: {name}",
+    "profilesFound": "{count} profiles",
+    "bookmarksCount": "Bookmarks ({count})",
+    "historyCount": "History ({count})",
+    "resultsTitle": "What came in",
+    "resultBookmarks": "Bookmarks: {added} added, {skipped} already there",
+    "resultFolders": "{count} folders",
+    "resultHistory": "History: {added} added, {skipped} already there",
+    "resultHistoryFailed": "the history file could not be read",
+    "passwordsTitle": "Passwords",
+    "passwordsBody": "GB cannot open the passwords Chrome, Edge or Brave have stored: their key is sealed by Windows itself and needs a native step this app does not have. So it does not guess and it does not pretend. The route that works is a CSV exported by the browser itself.",
+    "step1": "In Chrome open Settings, Passwords, the three-dot menu, Export passwords, and confirm with your Windows password.",
+    "step2": "The file stays on your PC; pick it with the button below.",
+    "step3": "Each password is saved encrypted with the system key in GB's password manager; delete the CSV file afterwards.",
+    "passwordsButton": "Choose a CSV file…",
+    "passwordsWorking": "Reading the file…",
+    "passwordsResult": "{added} added, {updated} updated, {skipped} skipped.",
+    "footer": "The import never changes or deletes anything in the other browser.",
+    "err": {
+      "generic": "The import did not work",
+      "profile-missing": "That profile is gone. Scan again.",
+      "no-sqlite": "The browser database could not be opened on this system.",
+      "read-failed": "The file could not be read.",
+      "missing": "That file is not there.",
+      "too-big": "That file is larger than the limit.",
+      "empty": "That file is empty.",
+      "bad-format": "That is not a CSV exported by Chrome.",
+      "vault-unavailable": "System encryption is unavailable, so no password was stored."
+    }
+  },
+  "sidebar": {
+    "title": "Tabs",
+    "toggle": "Tab sidebar",
+    "collapse": "Collapse the tab sidebar",
+    "filter": "Search tabs",
+    "mute": "Mute this tab",
+    "unmute": "Unmute",
+    "internal": "GB pages",
+    "other": "Untitled",
+    "empty": "No tabs yet.",
+    "noMatch": "No tab matches that search.",
+    "groupCount": "{count} tabs"
   }
 }

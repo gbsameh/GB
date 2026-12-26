@@ -80,6 +80,12 @@ const SCHEMA = {
     type: 'object',
     fields: {
       sleepMinutes: { type: 'number', default: 30, min: 0, max: 1440 },
+      // How tabs are shown: the strip, the sidebar, or both. New optional
+      // surfaces start off, so the strip alone is the default.
+      layout: { type: 'enum', values: ['strip', 'sidebar', 'both'], default: 'strip' },
+      // auto follows the interface language: right in Arabic, left in English.
+      sidebarSide: { type: 'enum', values: ['auto', 'left', 'right'], default: 'auto' },
+      sidebarWidth: { type: 'number', default: 260, min: 200, max: 480 },
     },
   },
   shields: { type: 'object', fields: SHIELD_FIELDS },

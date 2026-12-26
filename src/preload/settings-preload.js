@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('gbSettings', {
   close: () => invoke('settings:close'),
   openFolder: (path) => invoke('settings:open-folder', { path }),
   openCamera: () => invoke('camera:open-page'),
+  openImport: () => invoke('import:open-page'),
   voiceNotePick: () => invoke('voicenote:pick'),
   voiceNoteConvert: (input) => invoke('voicenote:convert', { input }),
   voiceNoteCancel: (jobId) => invoke('voicenote:cancel', { jobId }),

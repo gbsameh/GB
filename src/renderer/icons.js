@@ -146,6 +146,12 @@
       outline:
         '<path d="M12 4.2v8.2"/><path d="M8.7 9.1 12 12.4l3.3-3.3"/><path d="M5.4 16.2h13.2"/><path d="M5.4 19.2h13.2"/>',
     },
+    volume: {
+      outline: '<path d="M4.6 9.6h3l4-3.2v11.2l-4-3.2h-3z"/><path d="M15.2 8.6a4.4 4.4 0 0 1 0 6.8"/><path d="M17.6 6.2a7.6 7.6 0 0 1 0 11.6"/>',
+    },
+    volumeOff: {
+      outline: '<path d="M4.6 9.6h3l4-3.2v11.2l-4-3.2h-3z"/><path d="M15.4 9.6l4.6 4.6"/><path d="M20 9.6l-4.6 4.6"/>',
+    },
     sleep: {
       outline: '<path d="M5.4 6.4h5.6L5.4 12.4h5.6"/><path d="M12.9 13.2h5.7l-5.7 6h5.7"/>',
     },

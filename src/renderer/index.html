@@ -75,6 +75,7 @@
           <button id="workspaces-toggle" class="icon-btn" data-icon="grid" data-i18n-title="workspaces.title" aria-label="workspaces"></button>
           <button id="share-toggle" class="icon-btn" data-icon="share" data-i18n-title="share.label" aria-label="share"></button>
           <button id="assistant-toggle" class="icon-btn" data-icon="sparkle" data-i18n-title="assistant.label" aria-label="assistant"></button>
+          <button id="sidebar-toggle" class="icon-btn" data-icon="tabs" data-i18n-title="sidebar.toggle" aria-label="sidebar" hidden></button>
           <button id="update-pill" class="update-pill" hidden></button>
           <button id="settings-toggle" data-icon="settings" class="icon-btn" data-i18n-title="settings.title" aria-label="settings">
           </button>
@@ -169,6 +170,20 @@
         </div>
       </section>
     </div>
+    <aside id="sidebar" class="sidebar" hidden>
+      <div class="sidebar-head">
+        <span id="sidebar-title" class="sidebar-title"></span>
+        <span id="sidebar-count" class="sidebar-count"></span>
+        <button id="sidebar-collapse" class="icon-btn" data-icon="back" data-i18n-title="sidebar.collapse" aria-label="collapse"></button>
+      </div>
+      <div class="sidebar-search">
+        <input id="sidebar-filter" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="sidebar.filter" />
+      </div>
+      <div id="sidebar-list" class="sidebar-list"></div>
+      <button id="sidebar-expand" class="sidebar-rail" hidden>
+        <span class="rail-count" id="sidebar-rail-count">0</span>
+      </button>
+    </aside>
     <script src="icons.js"></script>
     <script src="chrome.js"></script>
   </body>

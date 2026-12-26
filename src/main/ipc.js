@@ -32,6 +32,7 @@ const office = require('./office');
 const focus = require('./focus');
 const autoMinimize = require('./auto-minimize');
 const virtualCamera = require('./virtual-camera');
+const importBrowsers = require('./import-browsers');
 
 // Reader defaults, overridable from settings.
 function readerSettings() {
@@ -153,6 +154,7 @@ function bootstrapFor(entry) {
     appName: config.APP_NAME,
     version: config.VERSION,
     platform: process.platform,
+    tabsLayout: settings.get('tabs.layout'),
     lang,
     dir: lang === 'ar' ? 'rtl' : 'ltr',
     strings: i18n.stringsFor(lang),
@@ -1181,6 +1183,67 @@ function registerAdblock() {
     return { ok: true, url: updater.releasesUrl() };
   });
 
+  // --- vertical tab sidebar -----------------------------------------------
+  handle('sidebar:state', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return { ok: true, sidebar: browserWindows.applySidebar(entry) };
+  });
+
+  handle('sidebar:set', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    if (typeof payload.collapsed === 'boolean') entry.sidebarCollapsed = payload.collapsed;
+    if (payload.width != null && Number.isFinite(Number(payload.width))) {
+      settings.set('tabs.sidebarWidth', Math.max(200, Math.min(480, Number(payload.width))));
+    }
+    return { ok: true, sidebar: browserWindows.applySidebar(entry) };
+  });
+
+  handle('tabs:mute', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.setMuted(Number(payload.id), payload.muted === true);
+  });
+
+  handle('tabs:move', (event, payload) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false };
+    return entry.tabs.move(Number(payload.id), Number(payload.index));
+  });
+
+  // --- import from another browser ----------------------------------------
+  handle('import:scan', () => importBrowsers.discover());
+
+  handle('import:run', (event, payload) =>
+    importBrowsers.runImport({
+      profileId: String(payload.profileId || ''),
+      bookmarks: payload.bookmarks === true,
+      history: payload.history === true,
+    })
+  );
+
+  handle('import:passwords-csv', async (event) => {
+    const entry = entryOf(event);
+    const result = await dialog.showOpenDialog(entry && entry.win ? entry.win : null, {
+      title: i18n.t('import.passwordsTitle'),
+      properties: ['openFile'],
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (!result || result.canceled || !result.filePaths || !result.filePaths.length) {
+      return { ok: false, error: 'canceled' };
+    }
+    const imported = importBrowsers.importPasswordsCsv(result.filePaths[0], vault);
+    return Object.assign({ file: result.filePaths[0] }, imported);
+  });
+
+  handle('import:open-page', (event) => {
+    const entry = entryOf(event);
+    if (!entry) return { ok: false, error: 'no-window' };
+    entry.tabs.create({ url: 'gb://import/', activate: true });
+    return { ok: true };
+  });
+
   // --- virtual camera (OBS) -----------------------------------------------
   handle('camera:state', () => ({ ok: true, camera: virtualCamera.state() }));
 
@@ -1540,6 +1603,15 @@ function registerSettings() {
     else if (key === 'mode') themes.setMode(String(value));
     else if (key === 'language') settings.setLanguage(value === 'en' ? 'en' : 'ar');
     else if (key) settings.set(key, value);
+
+    // Tab layout and sidebar side apply to the windows that are open now, not
+    // just to the next one.
+    if (key.indexOf('tabs.') === 0) {
+      for (const entry of browserWindows.all()) {
+        browserWindows.applySidebar(entry);
+        browserWindows.send(entry, 'tabs:state', entry.tabs.state());
+      }
+    }
 
     if (key.indexOf('transparency.') === 0) {
       // Chrome transparency is a token change; the page dim is a CSS rule on

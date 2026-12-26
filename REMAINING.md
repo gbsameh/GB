@@ -1,5 +1,39 @@
 # Remaining work (v1)
 
+## Added in 1.8.0: import from another browser, sidebar tab panel
+
+Built and run here on Linux under Xvfb with xfwm4, driven with real X input
+(xdotool) and photographed from the X screen.
+
+1. Import. `test/import-probe.js` runs the real discovery and import path
+   against a fake Chrome profile: discovery found 4 bookmarks, 5 history rows
+   and 1 password; the import wrote 3 bookmarks plus 1 folder and skipped the
+   duplicate, added 3 history rows and dropped the chrome:// entries, and a
+   second run added nothing. The page renders in Arabic and English with counts
+   before anything is written.
+2. Sidebar. Verified on the running app: right-side placement in Arabic and
+   left-side in English, groups with counts and a collapsible heading, the
+   filter narrowing the list as you type, mute and close from a row, collapse
+   to the rail with the tab count and the page reflowing to full width, expand
+   from the rail, clicking a row to switch tab, and dragging a row to reorder
+   (GitHub moved from fourth to second and the panel order changed to match).
+   The three layout settings (strip, panel, both) were each captured.
+3. Bug found and fixed during that testing: the panel rebuilt its rows on every
+   tab-state event, so a rebuild between press and release swallowed clicks
+   (the click landed on the list, not the row) and killed drags mid-way. Rows
+   are now handled by delegation on the list, the row action strip no longer
+   takes the pointer except on its buttons, no rebuild happens during a drag,
+   and the list only rebuilds when something visible changed.
+4. Not verified here, and only a Windows machine can confirm it: that a second
+   window keeps its own collapse state (the app has no New Window command yet,
+   so a second window could not be opened in the harness), drag reorder with a
+   real mouse at high DPI, and the panel against a real Chrome, Edge or Brave
+   profile on Windows (this machine has none; the importer was exercised
+   against a synthetic profile).
+5. Import limits, stated in the page: passwords come from a CSV export, not
+   from Chrome's encrypted store, and only profiles reachable on the same
+   machine are found.
+
 ## Added in 1.7.0: virtual camera through OBS
 
 Built and run here on Linux under Xvfb. What was proven and what was not:

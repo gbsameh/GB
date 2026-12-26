@@ -936,3 +936,310 @@ html.reduce-motion *::after {
   transition-duration: 0.001ms !important;
   transform: none !important;
 }
+
+/* ---------- vertical tab sidebar ----------
+   It lives in the gutter the page views step away from, so it never overlaps a
+   page and never competes with the horizontal strip: both read the same order. */
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  background: var(--bg);
+  -webkit-app-region: no-drag;
+  z-index: 5;
+  min-width: 0;
+}
+
+.sidebar[hidden] {
+  display: none;
+}
+
+/* The side is a physical choice (right in Arabic, left in English), so these
+   are left/right, not logical properties: a logical inset would follow the text
+   direction and put the Arabic panel on the left. */
+
+.sidebar[data-side="left"] {
+  left: 0;
+  right: auto;
+  border-left: 0;
+  border-right: 1px solid var(--border);
+}
+
+.sidebar[data-side="right"] {
+  right: 0;
+  left: auto;
+  border-right: 0;
+  border-left: 1px solid var(--border);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  flex: 0 0 auto;
+}
+
+.sidebar-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sidebar-count {
+  flex: 1 1 auto;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.sidebar-search {
+  flex: 0 0 auto;
+}
+
+#sidebar-filter {
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  outline: 0;
+  user-select: text;
+}
+
+#sidebar-filter:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.sidebar-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline-end: 2px;
+}
+
+.sidebar-group {
+  margin-top: 6px;
+}
+
+.sidebar-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  cursor: pointer;
+  border-radius: 6px;
+  text-align: start;
+}
+
+.sidebar-group-head:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.sidebar-group-head .chevron {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  transition: transform 140ms ease;
+}
+
+.sidebar-group[data-open="false"] .chevron {
+  transform: rotate(-90deg);
+}
+
+.sidebar-group[data-open="false"] .sidebar-rows {
+  display: none;
+}
+
+.sidebar-group-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-group-count {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.sidebar-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 0;
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+
+body.sidebar-dragging,
+body.sidebar-dragging * {
+  cursor: grabbing !important;
+}
+
+.sidebar-row:hover {
+  background: var(--surface-2);
+}
+
+.sidebar-row.active {
+  background: var(--accent-soft);
+}
+
+.sidebar-row.active .sidebar-row-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sidebar-row.dragging {
+  opacity: 0.45;
+}
+
+.sidebar-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.sidebar-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.sidebar-row .favicon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  border-radius: 4px;
+}
+
+.sidebar-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.sidebar-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  opacity: 0;
+  /* the row itself is draggable: only the two buttons take the pointer */
+  pointer-events: none;
+}
+
+.sidebar-row-actions .sidebar-mini {
+  pointer-events: auto;
+}
+
+.sidebar-row:hover .sidebar-row-actions,
+.sidebar-row.active .sidebar-row-actions,
+.sidebar-row.muted .sidebar-row-actions {
+  opacity: 1;
+}
+
+.sidebar-row.muted .tab-mute {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.sidebar-mini {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sidebar-mini:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.sidebar-audio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+
+.sidebar-empty {
+  padding: 10px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* the collapsed rail: one narrow column with the count, so the panel is always
+   one click away */
+
+.sidebar.rail {
+  padding: 8px 4px;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar.rail .sidebar-head,
+.sidebar.rail .sidebar-search,
+.sidebar.rail .sidebar-list {
+  display: none;
+}
+
+.sidebar-rail {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.sidebar-rail:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.sidebar-rail .rail-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the strip is hidden when the user asked for the sidebar alone */
+
+#chrome[data-tabs="sidebar"] #tabstrip {
+  display: none;
+}

@@ -30,6 +30,18 @@ const state = {
   toolsNotice: false,
   updateNotice: '',
   addressDirty: false,
+  // Vertical tab sidebar: width 0 means it is not shown at all; the rail width
+  // is what a collapsed panel keeps.
+  sidebar: { width: 0, side: 'left', collapsed: false, rail: false },
+  chromeHeight: 96,
+  tabsLayout: 'strip',
+  filter: '',
+  openGroups: {},
+  dragId: null,
+  drag: null,
+  suppressClick: false,
+  pressed: null,
+  listSignature: '',
 };
 
 const QUALITIES = ['best', '1080', '720', 'audio'];
@@ -609,6 +621,7 @@ function openPanel(name) {
 
 function applyTabsState(payload) {
   state.tabs = payload.tabs || [];
+  if (payload.sidebar) state.sidebar = Object.assign({}, state.sidebar, payload.sidebar);
   state.activeId = payload.activeId;
   state.bookmarked = !!payload.bookmarked;
   state.splitId = payload.splitId || null;
@@ -627,6 +640,336 @@ function applyTabsState(payload) {
   renderTabs();
   updateToolbar();
   renderAdblockControls();
+  renderSidebar();
+}
+
+/* ---------- vertical tab sidebar ----------
+ * The list lives in the gutter the page views step away from, so it never
+ * covers a page. It reads and writes the same tab order as the horizontal
+ * strip, so the two never disagree.
+ */
+
+const SIDEBAR_RAIL = 44;
+
+function positionSidebar() {
+  const node = el('sidebar');
+  if (!node) return;
+  node.style.top = Math.round(state.chromeHeight || 96) + 'px';
+  node.style.width = Math.max(0, state.sidebar.width || 0) + 'px';
+}
+
+function groupKeyOf(tab) {
+  // GB's own pages group together whatever host they carry, then real sites
+  // group by hostname.
+  if (String(tab.url || '').startsWith('gb://')) return 'gb';
+  const host = String(tab.host || '');
+  return host || 'other';
+}
+
+function tabMatches(tab, needle) {
+  if (!needle) return true;
+  const haystack = (String(tab.title || '') + ' ' + String(tab.url || '') + ' ' + String(tab.host || '')).toLowerCase();
+  return haystack.includes(needle);
+}
+
+function miniButton(icon, title, onClick) {
+  const button = document.createElement('button');
+  button.className = 'sidebar-mini';
+  button.type = 'button';
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  if (window.GBIcons) button.innerHTML = window.GBIcons.markup(icon, { size: 13, stroke: 2 });
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return button;
+}
+
+// The row a drag is hovering: the row under the pointer, or the nearest row when
+// the pointer sits in a gap or on a group heading, so a drop is never lost.
+function dropTargetAt(x, y, dragged) {
+  const list = el('sidebar-list');
+  if (!list) return null;
+  const box = list.getBoundingClientRect();
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return null;
+  const under = document.elementFromPoint(x, y);
+  const direct = under ? under.closest('.sidebar-row') : null;
+  if (direct && direct !== dragged) {
+    const rect = direct.getBoundingClientRect();
+    return { node: direct, after: y > rect.top + rect.height / 2 };
+  }
+  let best = null;
+  let bestDist = Infinity;
+  for (const node of list.querySelectorAll('.sidebar-row')) {
+    if (node === dragged) continue;
+    const rect = node.getBoundingClientRect();
+    const dist = Math.abs(y - (rect.top + rect.height / 2));
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = { node, after: y > rect.top + rect.height / 2 };
+    }
+  }
+  return best;
+}
+
+function clearDropMarks() {
+  for (const node of document.querySelectorAll('.sidebar-row.drop-before, .sidebar-row.drop-after')) {
+    node.classList.remove('drop-before', 'drop-after');
+  }
+}
+
+function sidebarRow(tab) {
+  const row = document.createElement('div');
+  row.className = 'sidebar-row';
+  row.dataset.tabId = String(tab.id);
+  row.setAttribute('role', 'button');
+  row.tabIndex = 0;
+  row.classList.toggle('active', tab.id === state.activeId);
+  row.classList.toggle('muted', !!tab.muted);
+  row.title = tab.title || tab.url || '';
+
+  if (tab.favicon) {
+    const image = document.createElement('img');
+    image.className = 'favicon';
+    image.alt = '';
+    image.src = tab.favicon;
+    image.addEventListener('error', () => image.remove());
+    row.appendChild(image);
+  }
+
+  const label = document.createElement('span');
+  label.className = 'sidebar-row-title';
+  label.textContent = tab.title || t('tabs.untitled');
+  row.appendChild(label);
+
+  if (tab.audible && !tab.muted) {
+    const dot = document.createElement('span');
+    dot.className = 'sidebar-audio-dot';
+    row.appendChild(dot);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'sidebar-row-actions';
+  const mute = miniButton(tab.muted ? 'volumeOff' : 'volume', tab.muted ? t('sidebar.unmute') : t('sidebar.mute'), () => {
+    window.gb.tabs.mute(tab.id, !tab.muted);
+  });
+  mute.classList.add('tab-mute');
+  actions.appendChild(mute);
+  actions.appendChild(
+    miniButton('close', t('tabs.close'), () => {
+      window.gb.tabs.close(tab.id);
+    })
+  );
+  row.appendChild(actions);
+
+  row.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      window.gb.tabs.activate(tab.id);
+    }
+  });
+
+  return row;
+}
+
+function sidebarRowFor(id) {
+  return document.querySelector('.sidebar-row[data-tab-id="' + Number(id) + '"]');
+}
+
+function endSidebarDrag(commit) {
+  const drag = state.drag;
+  if (!drag) return;
+  state.drag = null;
+  clearDropMarks();
+  document.body.classList.remove('sidebar-dragging');
+  const row = sidebarRowFor(drag.id);
+  if (row) row.classList.remove('dragging');
+  if (!commit || !drag.active) return;
+  // A finished drag must not also count as a click on the tab.
+  state.suppressClick = true;
+  setTimeout(() => {
+    state.suppressClick = false;
+  }, 300);
+  if (drag.targetId == null) return;
+  const fromIndex = state.tabs.findIndex((item) => item.id === drag.id);
+  const targetIndex = state.tabs.findIndex((item) => item.id === drag.targetId);
+  if (fromIndex === -1 || targetIndex === -1) return;
+  let index = targetIndex + (drag.after ? 1 : 0);
+  if (fromIndex < index) index -= 1;
+  if (index === fromIndex) return;
+  window.gb.tabs.move(drag.id, index);
+}
+
+// Rows are rebuilt whenever tab state changes, so clicks and drags are handled
+// on the list itself instead of on the rows: a rebuild in the middle of a press
+// would otherwise swallow the release.
+function wireSidebarList() {
+  const list = el('sidebar-list');
+  if (!list) return;
+  list.addEventListener('click', (event) => {
+    if (state.suppressClick) return;
+    if (event.target.closest('.sidebar-row-actions')) return;
+    const row = event.target.closest('.sidebar-row');
+    // A rebuild during the press makes the click land on the list itself, so
+    // fall back to the row the press started on.
+    const pressed = state.pressed;
+    state.pressed = null;
+    if (row) {
+      window.gb.tabs.activate(Number(row.dataset.tabId));
+      return;
+    }
+    if (pressed && !pressed.fromActions && state.tabs.some((tab) => tab.id === pressed.id)) {
+      window.gb.tabs.activate(pressed.id);
+    }
+  });
+  list.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const fromActions = !!event.target.closest('.sidebar-row-actions');
+    const row = event.target.closest('.sidebar-row');
+    if (!row) return;
+    state.pressed = { id: Number(row.dataset.tabId), fromActions };
+    if (fromActions) return;
+    state.drag = {
+      id: Number(row.dataset.tabId),
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      targetId: null,
+      after: false
+    };
+  });
+  document.addEventListener('pointermove', (event) => {
+    const drag = state.drag;
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.abs(event.clientX - drag.startX) < 4 && Math.abs(event.clientY - drag.startY) < 4) return;
+      drag.active = true;
+      const row = sidebarRowFor(drag.id);
+      if (row) row.classList.add('dragging');
+      document.body.classList.add('sidebar-dragging');
+    }
+    const hit = dropTargetAt(event.clientX, event.clientY, sidebarRowFor(drag.id));
+    clearDropMarks();
+    if (hit) {
+      hit.node.classList.toggle('drop-after', hit.after);
+      hit.node.classList.toggle('drop-before', !hit.after);
+      drag.targetId = Number(hit.node.dataset.tabId);
+      drag.after = hit.after;
+    } else {
+      drag.targetId = null;
+    }
+  });
+  document.addEventListener('pointerup', () => endSidebarDrag(true));
+  document.addEventListener('pointercancel', () => endSidebarDrag(false));
+}
+
+function renderSidebarList() {
+  const list = el('sidebar-list');
+  if (!list) return;
+  // Never rebuild rows under an active drag: the row being dragged would vanish.
+  if (state.drag && state.drag.active) return;
+  const needle = state.filter.trim().toLowerCase();
+  const signature = JSON.stringify({
+    lang: state.language,
+    filter: state.filter,
+    open: state.openGroups,
+    tabs: state.tabs.map((tab) => [tab.id, tab.title, tab.url, tab.muted, tab.audible, tab.id === state.activeId])
+  });
+  if (signature === state.listSignature) return;
+  state.listSignature = signature;
+  list.innerHTML = '';
+
+  const groups = [];
+  const byKey = new Map();
+  for (const tab of state.tabs) {
+    const key = groupKeyOf(tab);
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, label: key === 'gb' ? t('sidebar.internal') : key === 'other' ? t('sidebar.other') : key, tabs: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.tabs.push(tab);
+  }
+
+  let shown = 0;
+  for (const group of groups) {
+    const visible = group.tabs.filter((tab) => tabMatches(tab, needle));
+    if (!visible.length) continue;
+    shown += visible.length;
+
+    const section = document.createElement('div');
+    section.className = 'sidebar-group';
+    const open = state.openGroups[group.key] !== false;
+    section.dataset.open = open ? 'true' : 'false';
+
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'sidebar-group-head';
+    const chevron = document.createElement('span');
+    chevron.className = 'chevron';
+    if (window.GBIcons) chevron.innerHTML = window.GBIcons.markup('back', { size: 10, stroke: 2.4 });
+    const label = document.createElement('span');
+    label.className = 'sidebar-group-label';
+    label.textContent = group.label;
+    const count = document.createElement('span');
+    count.className = 'sidebar-group-count';
+    count.textContent = String(visible.length);
+    head.appendChild(chevron);
+    head.appendChild(label);
+    head.appendChild(count);
+    head.addEventListener('click', () => {
+      state.openGroups[group.key] = state.openGroups[group.key] === false;
+      renderSidebarList();
+    });
+    section.appendChild(head);
+
+    const rows = document.createElement('div');
+    rows.className = 'sidebar-rows';
+    for (const tab of visible) rows.appendChild(sidebarRow(tab));
+    section.appendChild(rows);
+    list.appendChild(section);
+  }
+
+  if (!shown) {
+    const empty = document.createElement('p');
+    empty.className = 'sidebar-empty';
+    empty.textContent = state.tabs.length ? t('sidebar.noMatch') : t('sidebar.empty');
+    list.appendChild(empty);
+  }
+}
+
+function renderSidebar() {
+  const node = el('sidebar');
+  if (!node) return;
+  const width = Math.max(0, state.sidebar.width || 0);
+  const rail = width > 0 && width <= SIDEBAR_RAIL;
+  node.hidden = width <= 0;
+  node.dataset.side = state.sidebar.side === 'right' ? 'right' : 'left';
+  node.classList.toggle('rail', rail);
+  positionSidebar();
+
+  const toggle = el('sidebar-toggle');
+  if (toggle) {
+    toggle.hidden = state.tabsLayout === 'strip';
+    toggle.classList.toggle('active', width > 0 && !rail);
+  }
+  if (width <= 0) return;
+
+  el('sidebar-title').textContent = t('sidebar.title');
+  el('sidebar-count').textContent = String(state.tabs.length);
+  el('sidebar-rail-count').textContent = String(state.tabs.length);
+  el('sidebar-expand').hidden = !rail;
+  el('sidebar-collapse').hidden = rail;
+  if (rail) return;
+  renderSidebarList();
+}
+
+function applySidebarState(sidebar) {
+  if (!sidebar) return;
+  state.sidebar = Object.assign({}, state.sidebar, sidebar);
+  renderSidebar();
 }
 
 function reportHeight() {
@@ -636,7 +979,9 @@ function reportHeight() {
     const height = Math.round(chromeNode.getBoundingClientRect().height);
     if (Math.abs(height - last) >= 1) {
       last = height;
+      state.chromeHeight = height;
       window.gb.setChromeHeight(height);
+      positionSidebar();
     }
   };
   if (typeof ResizeObserver === 'function') new ResizeObserver(send).observe(chromeNode);
@@ -822,6 +1167,34 @@ function wire() {
     renderFindCount();
   });
 
+  wireSidebarList();
+  const filter = el('sidebar-filter');
+  if (filter) {
+    filter.addEventListener('input', () => {
+      state.filter = filter.value;
+      renderSidebarList();
+    });
+  }
+  const collapse = el('sidebar-collapse');
+  if (collapse) {
+    collapse.addEventListener('click', () => {
+      window.gb.sidebar.set({ collapsed: true }).then((result) => applySidebarState(result && result.sidebar));
+    });
+  }
+  const expand = el('sidebar-expand');
+  if (expand) {
+    expand.addEventListener('click', () => {
+      window.gb.sidebar.set({ collapsed: false }).then((result) => applySidebarState(result && result.sidebar));
+    });
+  }
+  const sidebarToggle = el('sidebar-toggle');
+  if (sidebarToggle) {
+    sidebarToggle.addEventListener('click', () => {
+      const collapsed = !(state.sidebar.width > SIDEBAR_RAIL);
+      window.gb.sidebar.set({ collapsed }).then((result) => applySidebarState(result && result.sidebar));
+    });
+  }
+
   window.gb.on.tabsState((payload) => applyTabsState(payload));
   window.gb.on.updateState((update) => applyUpdateState(update));
   window.gb.on.toolsState((info) => applyToolsState(info));
@@ -865,6 +1238,8 @@ async function boot() {
   state.incognito = !!data.incognito;
   state.tor = !!data.tor;
   state.downloads = data.downloads || state.downloads;
+  state.tabsLayout = data.tabsLayout || 'strip';
+  el('chrome').dataset.tabs = state.tabsLayout;
   applyTheme(data.theme);
   applyLanguage({ lang: data.lang, dir: data.dir, strings: data.strings });
   applyTabsState(data.tabs || { tabs: [], activeId: null, adblock: data.adblock });
@@ -886,6 +1261,12 @@ async function boot() {
   }
   wire();
   reportHeight();
+  if (window.gb.sidebar) {
+    window.gb.sidebar
+      .state()
+      .then((result) => applySidebarState(result && result.sidebar))
+      .catch(() => {});
+  }
   window.GBIcons.render(document);
   if (addressIsEmpty()) el('address').focus();
 }

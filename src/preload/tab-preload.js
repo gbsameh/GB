@@ -60,6 +60,9 @@ if (location.protocol === 'gb:') {
     'camera:pick-folder',
     'camera:open-download',
     'camera:open-obs',
+    'import:scan',
+    'import:run',
+    'import:passwords-csv',
   ]);
   contextBridge.exposeInMainWorld('gbStore', {
     call: (channel, payload) =>

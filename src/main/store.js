@@ -484,6 +484,42 @@ function historyAdd(input) {
   return { ok: true };
 }
 
+// Bulk insert for the browser import: one write for the whole batch, newest
+// first, and a URL already in the history is not added twice.
+function historyAddMany(items) {
+  const list = Array.isArray(items) ? items : [];
+  const state = load();
+  const seen = new Set(state.history.map((item) => cleanUrl(item.url)));
+  let added = 0;
+  for (const item of list) {
+    const url = cleanUrl(item && item.url);
+    if (!/^https?:|^file:/i.test(url)) continue;
+    if (url.startsWith('gb://')) continue;
+    if (seen.has(url)) continue;
+    let host = '';
+    try {
+      host = new URL(url).hostname;
+    } catch (err) {
+      host = '';
+    }
+    state.history.push({
+      id: 'h' + Date.now().toString(36) + '-' + state.nextId++,
+      url,
+      title: String((item && item.title) || '').slice(0, 300),
+      host,
+      at: Number(item && item.at) || Date.now(),
+    });
+    seen.add(url);
+    added += 1;
+  }
+  if (added) {
+    state.history.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+    trim();
+    save();
+  }
+  return { added, skipped: list.length - added };
+}
+
 function historyList(options) {
   const state = load();
   const query = String((options && options.query) || '').trim().toLowerCase();
@@ -698,6 +734,7 @@ module.exports = {
   exportNetscape,
   importNetscape,
   historyAdd,
+  historyAddMany,
   historyList,
   historyDelete,
   historyDeleteRange,

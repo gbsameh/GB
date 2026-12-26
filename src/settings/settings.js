@@ -183,6 +183,42 @@ function buildAppearance() {
     )
   );
 
+  // Where tabs live: the strip, the sidebar, or both, and which edge.
+  const tabsSettings = S.settings.tabs || {};
+  node.appendChild(
+    row(
+      'settings.tabsLayout',
+      t('settings.tabsLayoutHint'),
+      segmented(
+        [
+          { value: 'strip', label: t('settings.tabsLayoutStrip') },
+          { value: 'both', label: t('settings.tabsLayoutBoth') },
+          { value: 'sidebar', label: t('settings.tabsLayoutSidebar') },
+        ],
+        tabsSettings.layout || 'strip',
+        (value) => save('tabs.layout', value)
+      ),
+      'tabs strip sidebar vertical layout'
+    )
+  );
+
+  node.appendChild(
+    row(
+      'settings.sidebarSide',
+      t('settings.sidebarSideHint'),
+      segmented(
+        [
+          { value: 'auto', label: t('settings.sidebarAuto') },
+          { value: 'left', label: t('settings.sidebarLeft') },
+          { value: 'right', label: t('settings.sidebarRight') },
+        ],
+        tabsSettings.sidebarSide || 'auto',
+        (value) => save('tabs.sidebarSide', value)
+      ),
+      'sidebar side left right arabic direction'
+    )
+  );
+
   const wallpaperPath = S.settings.wallpaperPath || '';
   const wallpaperButtons = [
     button(t('settings.chooseImage'), async () => {
@@ -1105,6 +1141,12 @@ function buildTools() {
   const cameraButton = button(t('settings.virtualCameraOpen'), () => window.gbSettings.openCamera());
   node.appendChild(
     row('settings.virtualCamera', t('settings.virtualCameraHint'), [cameraButton], 'virtual camera obs webcam video')
+  );
+
+  // Import from another browser, for someone switching over.
+  const importButton = button(t('settings.importBrowserOpen'), () => window.gbSettings.openImport());
+  node.appendChild(
+    row('settings.importBrowser', t('settings.importBrowserHint'), [importButton], 'import chrome edge brave bookmarks history passwords')
   );
   return node;
 }

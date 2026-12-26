@@ -23,6 +23,32 @@ const autoMinimize = require('./auto-minimize');
 const windows = new Map(); // window id -> entry
 let privateCounter = 0;
 
+// A collapsed sidebar keeps a thin rail, so there is always a way back to it.
+const SIDEBAR_RAIL = 44;
+
+function sidebarSide() {
+  const stored = settings.get('tabs.sidebarSide');
+  if (stored === 'left' || stored === 'right') return stored;
+  // Auto: right in Arabic, left in English, so the panel is on the reading edge.
+  return i18n.current() === 'ar' ? 'right' : 'left';
+}
+
+function sidebarWidthFor(entry) {
+  const layout = settings.get('tabs.layout');
+  if (layout === 'strip') return 0;
+  if (entry && entry.sidebarCollapsed) return SIDEBAR_RAIL;
+  const stored = Number(settings.get('tabs.sidebarWidth'));
+  return Number.isFinite(stored) && stored >= 200 ? stored : 260;
+}
+
+function applySidebar(entry) {
+  if (!entry || !entry.tabs) return { width: 0, side: sidebarSide(), collapsed: false };
+  const side = sidebarSide();
+  const width = sidebarWidthFor(entry);
+  entry.tabs.setSidebar({ width, side });
+  return { width, side, collapsed: !!entry.sidebarCollapsed, rail: width > 0 && width <= SIDEBAR_RAIL };
+}
+
 const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock']);
 
 function homeUrl(incognito, isTor) {
@@ -250,7 +276,18 @@ async function createBrowserWindow(options = {}) {
   const sleepMinutes = Number(settings.get('tabs.sleepMinutes')) || 0;
   const sleepMs = process.env.GB_SLEEP_MS ? Number(process.env.GB_SLEEP_MS) : sleepMinutes * 60000;
   const tabs = new TabManager(win, { session: ses, incognito, tor: isTor, sleepMs });
-  const entry = { win, tabs, session: ses, incognito, tor: isTor, id: win.id, findOpen: false };
+  const entry = {
+    win,
+    tabs,
+    session: ses,
+    incognito,
+    tor: isTor,
+    id: win.id,
+    findOpen: false,
+    // Per window, as asked: collapsing the sidebar here does not collapse it in
+    // another window.
+    sidebarCollapsed: false,
+  };
   windows.set(win.id, entry);
 
   tabs.on('changed', () => send(entry, 'tabs:state', tabs.state()));
@@ -333,6 +370,7 @@ async function createBrowserWindow(options = {}) {
   });
 
   tabs.create({ url: options.url || homeUrl(incognito, isTor) });
+  applySidebar(entry);
 
   return entry;
 }
@@ -427,6 +465,9 @@ module.exports = {
   entryOfWindow,
   entryOfWebContents,
   tabOfWebContents,
+  applySidebar,
+  sidebarSide,
+  SIDEBAR_RAIL,
   firstWindow,
   windowCount,
 };

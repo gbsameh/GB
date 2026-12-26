@@ -34,6 +34,13 @@ contextBridge.exposeInMainWorld('gb', {
     navigate: (input) => invoke('tabs:navigate', { input }),
     nav: (action) => invoke('tabs:nav', { action }),
     retry: () => invoke('tabs:retry'),
+    mute: (id, muted) => invoke('tabs:mute', { id, muted: !!muted }),
+    move: (id, index) => invoke('tabs:move', { id, index }),
+  },
+
+  sidebar: {
+    state: () => invoke('sidebar:state'),
+    set: (patch) => invoke('sidebar:set', patch || {}),
   },
 
   images: {

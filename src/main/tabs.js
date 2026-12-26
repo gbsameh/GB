@@ -56,6 +56,10 @@ class TabManager extends EventEmitter {
     this.savedChromeHeight = this.chromeHeight;
     // Most recently closed last; Ctrl+Shift+T walks back through it.
     this.closedStack = [];
+    // The sidebar takes its width out of the page area, on one side. Zero means
+    // it is not shown at all.
+    this.sidebarWidth = 0;
+    this.sidebarSide = 'left';
 
     if (typeof this.initSplit === 'function') this.initSplit();
     if (typeof this.initPanel === 'function') this.initPanel();
@@ -316,6 +320,48 @@ class TabManager extends EventEmitter {
     });
   }
 
+  // The sidebar: width 0 hides it. The side decides which edge of the window
+  // the page area steps away from.
+  setSidebar(options = {}) {
+    const width = Number(options.width);
+    const side = options.side === 'right' ? 'right' : 'left';
+    const nextWidth = Number.isFinite(width) ? Math.max(0, Math.min(480, width)) : this.sidebarWidth;
+    if (nextWidth === this.sidebarWidth && side === this.sidebarSide) return { ok: true, changed: false };
+    this.sidebarWidth = nextWidth;
+    this.sidebarSide = side;
+    this.layout();
+    this.emitChange();
+    return { ok: true, changed: true, width: this.sidebarWidth, side: this.sidebarSide };
+  }
+
+  // Muting is per tab, and it survives a tab sleeping because it is applied to
+  // whatever webContents the tab has at the time.
+  setMuted(id, muted) {
+    const tab = this.tabs.get(id);
+    if (!tab || !tab.webContents || tab.webContents.isDestroyed()) return { ok: false, error: 'no-tab' };
+    try {
+      tab.webContents.setAudioMuted(muted === true);
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+    tab.muted = muted === true;
+    this.emitChange();
+    return { ok: true, muted: tab.muted };
+  }
+
+  // Moves a tab to a new position in the strip and in the sidebar, which share
+  // one order.
+  move(id, index) {
+    const from = this.order.indexOf(id);
+    if (from === -1) return { ok: false, error: 'missing' };
+    const target = Math.max(0, Math.min(this.order.length - 1, Number(index)));
+    if (!Number.isFinite(target) || target === from) return { ok: true, moved: false };
+    this.order.splice(from, 1);
+    this.order.splice(target, 0, id);
+    this.emitChange();
+    return { ok: true, moved: true, index: target };
+  }
+
   // Zoom belongs to the tab, so two panes in a split view keep their own level.
   zoom(delta) {
     const tab = this.active();
@@ -359,7 +405,10 @@ class TabManager extends EventEmitter {
     } catch (err) {
       return;
     }
-    const width = Math.max(0, size[0] - (this.panelWidth || 0));
+    const sidebar = Math.max(0, this.sidebarWidth || 0);
+    const leftInset = this.sidebarSide === 'left' ? sidebar : 0;
+    const rightInset = (this.sidebarSide === 'right' ? sidebar : 0) + (this.panelWidth || 0);
+    const width = Math.max(0, size[0] - leftInset - rightInset);
     const height = Math.max(0, size[1]);
     const top = this.videoFullscreen ? 0 : this.chromeHeight;
     const viewHeight = Math.max(0, height - top);
@@ -368,7 +417,7 @@ class TabManager extends EventEmitter {
       const wc = tab.webContents;
       if (!wc || wc.isDestroyed()) continue;
       try {
-        tab.view.setBounds({ x: 0, y: top, width, height: viewHeight });
+        tab.view.setBounds({ x: leftInset, y: top, width, height: viewHeight });
       } catch (err) {
         /* view already gone */
       }
@@ -574,6 +623,14 @@ class TabManager extends EventEmitter {
           loading: tab.loading,
           error: tab.error,
           active: tab.id === this.activeId,
+          muted: !!tab.muted,
+          audible: (() => {
+            try {
+              return !!(tab.webContents && !tab.webContents.isDestroyed() && tab.webContents.isCurrentlyAudible());
+            } catch (err) {
+              return false;
+            }
+          })(),
           readerAvailable: !!tab.readerAvailable,
           readerOpen: !!tab.readerOpen,
           canGoBack,
@@ -583,6 +640,7 @@ class TabManager extends EventEmitter {
       adblock: adblock.stateFor(host, activeTab && activeTab.webContents ? activeTab.webContents.id : null),
       bookmarked: !!(activeTab && store.findBookmark(activeTab.url)),
       splitId: this.splitId || null,
+      sidebar: { width: this.sidebarWidth || 0, side: this.sidebarSide || 'left' },
       panelOpen: !!this.panelWidth,
       splitRatio: this.splitRatio || 0.5,
     };
