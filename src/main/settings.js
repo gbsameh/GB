@@ -118,6 +118,21 @@ const SCHEMA = {
       keepCaches: { type: 'boolean', default: true },
     },
   },
+  notifications: {
+    type: 'object',
+    fields: {
+      mode: { type: 'enum', values: ['windows', 'window'], default: 'windows' },
+      corner: {
+        type: 'enum',
+        values: ['top-right', 'top-left', 'bottom-right', 'bottom-left'],
+        default: 'top-right',
+      },
+      width: { type: 'number', default: 380, min: 300, max: 560 },
+      sound: { type: 'enum', values: ['chime', 'ding', 'pop', 'none'], default: 'chime' },
+      seconds: { type: 'number', default: 6, min: 3, max: 30 },
+      sites: { type: 'sites', default: {}, maxEntries: 400 },
+    },
+  },
   shields: { type: 'object', fields: SHIELD_FIELDS },
   siteOverrides: { type: 'map', default: {}, maxEntries: 400 },
   downloads: {
@@ -200,6 +215,22 @@ function validateHistory(value, spec) {
     }));
 }
 
+// A site answer is one word: allowed or blocked. Kept apart from the shield
+// overrides because it answers a different question about the same site.
+function validateSiteAnswers(value, spec) {
+  const out = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  let count = 0;
+  for (const [origin, answer] of Object.entries(value)) {
+    if (count >= (spec.maxEntries || 400)) break;
+    if (!ORIGIN_RE.test(origin)) continue;
+    if (answer !== 'allow' && answer !== 'deny') continue;
+    out[origin.toLowerCase()] = answer;
+    count += 1;
+  }
+  return out;
+}
+
 function validateOverrides(value, spec) {
   const out = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -260,6 +291,8 @@ function validateValue(value, spec) {
       return validateHistory(value, spec);
     case 'map':
       return validateOverrides(value, spec);
+    case 'sites':
+      return validateSiteAnswers(value, spec);
     case 'object': {
       const stored = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
       const out = {};

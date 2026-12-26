@@ -4,6 +4,7 @@
 
 const adblock = require('../adblock');
 const browserWindows = require('../browser-window');
+const notifications = require('../notifications');
 const config = require('../config');
 const themes = require('../themes');
 
@@ -92,6 +93,7 @@ function register(ctx) {
         tokens: themePayload.tokens,
         fingerprinting: shields.fingerprinting,
         httpsOnly: shields.httpsOnly,
+        notifyMode: notifications.state().mode,
       };
     } catch (err) {
       event.returnValue = { tokens: {}, fingerprinting: false, httpsOnly: false };

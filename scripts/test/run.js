@@ -22,6 +22,7 @@ const CHECKS = [
   'quality',
   'footprint',
   'privacy',
+  'notifications',
 ];
 
 async function main() {

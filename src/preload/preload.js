@@ -161,6 +161,15 @@ contextBridge.exposeInMainWorld('gb', {
     clear: () => invoke('privacy:clear'),
   },
 
+  notify: {
+    state: () => invoke('notify:state'),
+    set: (payload) => invoke('notify:set', payload || {}),
+    test: () => invoke('notify:test'),
+    answer: (id, allow) => invoke('notify:answer', { id, allow: allow === true }),
+    site: (origin, decision) => invoke('notify:site', { origin, decision }),
+    onAsk: subscribe('notify:ask'),
+  },
+
   footprint: {
     state: () => invoke('footprint:state'),
     trim: () => invoke('footprint:trim'),

@@ -67,6 +67,7 @@ the actual work and are required by the features that need them.
 | `video-quality.js` | display presets and the connection hint; the source rule lives in the tab preload |
 | `footprint.js` | measured memory and disk, and clearing the caches that rebuild |
 | `privacy.js` | what GB keeps between visits, and the gate every history write goes through |
+| `notifications.js` | what a site may raise, and the two routes an alert can take |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -135,6 +136,20 @@ signed in and a second visit that is slow are both things the user asked for.
 The address bar stores no typed text and offers no completions, and Chromium's
 autofill is switched off, so no form data accumulates. The privacy panel shows
 every item, whether it is kept, and the one-line reason.
+
+## Notifications
+
+`notifications.js` answers one question per site (allowed, blocked, or not asked
+yet) and shows the alert. The answer is stored in settings keyed by origin, so
+every page of one site shares it, and `browser-window.js` routes Chromium's
+permission request and permission check through that one answer. The tab preload
+patches the page's own `Notification` API: in "windows" mode the patch hands
+every call straight to the real object, so Chromium shows the system toast as it
+always did, and in "window" mode the call comes back to `notifications.js`,
+which draws GB's own window at the chosen corner, width, sound and duration.
+Alerts a service worker raises while the site is closed never reach the patch;
+those go through Windows, which is why the panel says so rather than implying
+otherwise.
 
 ## Known weak spots
 

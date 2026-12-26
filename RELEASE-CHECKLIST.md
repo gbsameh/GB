@@ -23,6 +23,9 @@ Run every line before a zip. A release is only done when all of it passes.
 - [ ] Ctrl+N opens a second window; its sidebar state is its own.
 - [ ] Open every `gb://` page in a tab and confirm no renderer error appears in
       the log (`test/pages-smoke.sh`).
+- [ ] Notifications: a site asks once and the answer is remembered, a blocked
+      site reads as denied in the page, and a test alert appears where the panel
+      says it will.
 - [ ] Nothing remembered: after a visit with the defaults, no history file is
       written at all; a cookie set before a restart is still there after it; and
       turning history on records the next visit.

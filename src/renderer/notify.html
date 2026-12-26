@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    />
+    <title>GB</title>
+    <style>
+      :root {
+        --bg: #0b0d12;
+        --surface: #161c25;
+        --border: #2a3441;
+        --text: #e8eef2;
+        --muted: #93a1ae;
+        --accent: #3ddc97;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+      body {
+        font-family: "Segoe UI", "Noto Kufi Arabic", system-ui, sans-serif;
+        color: var(--text);
+      }
+      #card {
+        position: relative;
+        height: 100%;
+        margin: 0;
+        padding: 12px 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        overflow: hidden;
+      }
+      #host {
+        font-size: 11px;
+        color: var(--muted);
+        letter-spacing: 0.02em;
+      }
+      #title {
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.3;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #body {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.35;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      #close {
+        position: absolute;
+        inset-inline-end: 8px;
+        top: 8px;
+        width: 18px;
+        height: 18px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 13px;
+        line-height: 1;
+      }
+      #close:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+      }
+      #bar {
+        position: absolute;
+        inset-inline-start: 0;
+        bottom: 0;
+        height: 2px;
+        width: 100%;
+        background: var(--accent);
+        opacity: 0.7;
+        transform-origin: left center;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="card">
+      <span id="host"></span>
+      <div id="title"></div>
+      <div id="body"></div>
+      <button id="close" aria-label="close">&times;</button>
+      <div id="bar"></div>
+    </div>
+    <script src="notify.js"></script>
+  </body>
+</html>

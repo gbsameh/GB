@@ -73,6 +73,7 @@
             <span id="download-count" class="pill" hidden></span>
           </span>
           <button id="privacy-toggle" class="icon-btn" data-icon="privacy" data-i18n-title="privacy.title" aria-label="what GB remembers"></button>
+          <button id="notify-toggle" class="icon-btn" data-icon="bell" data-i18n-title="notifications.title" aria-label="notifications"></button>
           <button id="footprint-toggle" class="icon-btn" data-icon="chip" data-i18n-title="footprint.title" aria-label="memory and disk"></button>
           <button id="quality-toggle" class="icon-btn" data-icon="gauge" data-i18n-title="quality.title" aria-label="video quality"></button>
           <button id="audio-toggle" class="icon-btn" data-icon="volume" data-i18n-title="audio.title" aria-label="audio mixer"></button>
@@ -105,6 +106,13 @@
           <span class="banner-dot"></span>
           <strong data-i18n="private.badge"></strong>
           <span data-i18n="private.hint"></span>
+        </div>
+        <div id="notify-ask" class="banner notify-ask" hidden>
+          <span class="banner-dot"></span>
+          <strong id="notify-ask-host"></strong>
+          <span data-i18n="notifications.askHint"></span>
+          <button id="notify-ask-allow" class="banner-btn" data-i18n="notifications.allow"></button>
+          <button id="notify-ask-block" class="banner-btn" data-i18n="notifications.block"></button>
         </div>
         <div id="tor-banner" class="banner tor" hidden>
           <span class="banner-dot"></span>
@@ -197,6 +205,52 @@
           <button id="privacy-clear" class="link-btn" data-i18n="privacy.clearNow"></button>
           <span id="privacy-cleared" class="panel-hint"></span>
         </div>
+      </section>
+      <section id="notify-panel" class="panel notify-panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="notifications.mode"></span>
+          <div class="panel-controls">
+            <button id="notify-mode-windows" class="toggle" data-i18n="notifications.modeWindows"></button>
+            <button id="notify-mode-window" class="toggle" data-i18n="notifications.modeWindow"></button>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="notifications.corner"></span>
+          <div class="panel-controls notify-corners">
+            <button id="notify-corner-top-right" class="corner-btn" data-corner="top-right" title="top right" aria-label="top right"></button>
+            <button id="notify-corner-top-left" class="corner-btn" data-corner="top-left" title="top left" aria-label="top left"></button>
+            <button id="notify-corner-bottom-right" class="corner-btn" data-corner="bottom-right" title="bottom right" aria-label="bottom right"></button>
+            <button id="notify-corner-bottom-left" class="corner-btn" data-corner="bottom-left" title="bottom left" aria-label="bottom left"></button>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="notifications.size"></span>
+          <div class="panel-controls">
+            <input id="notify-width" type="range" min="300" max="560" step="20" />
+            <span id="notify-width-value" class="panel-value" dir="ltr">-</span>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="notifications.sound"></span>
+          <div class="panel-controls">
+            <select id="notify-sound" class="panel-select"></select>
+          </div>
+        </div>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="notifications.duration"></span>
+          <div class="panel-controls">
+            <input id="notify-seconds" type="range" min="3" max="30" step="1" />
+            <span id="notify-seconds-value" class="panel-value">-</span>
+          </div>
+        </div>
+        <div class="panel-row">
+          <button id="notify-test" class="link-btn" data-i18n="notifications.test"></button>
+          <span id="notify-status" class="panel-hint"></span>
+        </div>
+        <div class="panel-row">
+          <span id="notify-limit" class="panel-hint"></span>
+        </div>
+        <div id="notify-sites" class="notify-sites"></div>
       </section>
       <section id="footprint-panel" class="panel footprint-panel" hidden>
         <div class="panel-row">

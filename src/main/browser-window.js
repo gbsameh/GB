@@ -13,6 +13,7 @@ const settings = require('./settings');
 const adblock = require('./adblock');
 const tor = require('./tor');
 const media = require('./media-sniffer');
+const notifications = require('./notifications');
 const downloads = require('./downloads');
 const { TabManager } = require('./tabs');
 const debug = require('./debug');
@@ -66,8 +67,24 @@ function createPrivateSession() {
 
 function prepareSession(ses, options = {}) {
   if (options.tor) return; // the Tor session installs its own guards
-  ses.setPermissionRequestHandler((webContents, permission, callback) => {
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (permission === 'notifications') {
+      // A site asks once. The answer is remembered per site, so a site that was
+      // allowed keeps working and a site that was blocked stays blocked.
+      const origin = (details && details.requestingUrl) || (contents && contents.getURL ? contents.getURL() : '');
+      const entry = entryOfWebContents(contents);
+      notifications.requestPermission(origin, (allowed) => callback(allowed), (channel, payload) => {
+        send(entry, channel, payload);
+      });
+      return;
+    }
     callback(ALLOWED_PERMISSIONS.has(permission));
+  });
+  ses.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
+    if (permission === 'notifications') {
+      return notifications.allowed(requestingOrigin || (contents && contents.getURL ? contents.getURL() : ''));
+    }
+    return ALLOWED_PERMISSIONS.has(permission);
   });
   adblock.attach(ses);
   media.attach(ses);
@@ -399,6 +416,23 @@ function broadcast(channel, payload) {
   }
 }
 
+// Every page, whatever it is: used for the few settings the tab preload needs
+// while a page is already open (the notification route, for one).
+function broadcastToPages(channel, payload) {
+  for (const entry of windows.values()) {
+    if (entry.win.isDestroyed()) continue;
+    for (const tab of entry.tabs.tabs.values()) {
+      const wc = tab.webContents;
+      if (!wc || wc.isDestroyed() || tab.sleeping) continue;
+      try {
+        wc.send(channel, payload);
+      } catch (err) {
+        /* the tab is going away */
+      }
+    }
+  }
+}
+
 // Some channels belong to pages, not to the chrome: internal pages such as
 // gb://downloads/ live in a tab, so they need their own delivery.
 function broadcastToTabs(channel, payload) {
@@ -468,12 +502,24 @@ function entryOfWebContentsByWebContentsId(id) {
   return null;
 }
 
+// Clicking an alert brings its tab forward: the alert knows the tab's web
+// contents id and nothing else.
+notifications.setActivator((id) => {
+  const entry = entryOfWebContentsByWebContentsId(id);
+  if (!entry || !entry.win || entry.win.isDestroyed()) return false;
+  if (entry.win.isMinimized()) entry.win.restore();
+  entry.win.show();
+  entry.win.focus();
+  return true;
+});
+
 module.exports = {
   windows,
   all: () => Array.from(windows.values()),
   createBrowserWindow,
   broadcast,
   broadcastToTabs,
+  broadcastToPages,
   broadcastTheme,
   broadcastLanguage,
   broadcastAdblock,

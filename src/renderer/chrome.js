@@ -385,6 +385,151 @@ function installPrivacy() {
   }
 }
 
+/* ---------- notifications ---------- */
+
+// Where an alert appears, how big it is, how long it stays and what it sounds
+// like, plus the one thing a browser must never forget: which site was allowed
+// to notify and which was turned down. Windows owns all of it for its own
+// toasts, so the panel says plainly which route honours the choices.
+
+const NOTIFY_SOUNDS = ['chime', 'ding', 'pop', 'none'];
+let notifyAsk = null;
+
+function cornerButtons() {
+  return Array.from(document.querySelectorAll('.corner-btn'));
+}
+
+async function renderNotify() {
+  const result = await window.gb.notify.state();
+  if (!result || !result.ok) return;
+  const config = result.notifications;
+  const windowsMode = config.mode !== 'window';
+  el('notify-mode-windows').classList.toggle('on', windowsMode);
+  el('notify-mode-window').classList.toggle('on', !windowsMode);
+  for (const node of cornerButtons()) {
+    node.classList.toggle('on', node.dataset.corner === config.corner);
+    node.disabled = windowsMode;
+  }
+  el('notify-width').value = String(config.width);
+  el('notify-width').disabled = windowsMode;
+  el('notify-width-value').textContent = config.width + ' px';
+  el('notify-seconds').value = String(config.seconds);
+  el('notify-seconds').disabled = windowsMode;
+  el('notify-seconds-value').textContent = config.seconds + ' ' + t('notifications.secondsShort');
+  const sound = el('notify-sound');
+  if (!sound.options.length) {
+    for (const name of NOTIFY_SOUNDS) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = t('notifications.sound_' + name);
+      sound.appendChild(option);
+    }
+  }
+  sound.value = config.sound;
+  sound.disabled = windowsMode;
+  el('notify-limit').textContent = windowsMode ? t('notifications.windowsDecides') : t('notifications.gbDecides');
+
+  const list = el('notify-sites');
+  list.textContent = '';
+  if (!result.sites.length) {
+    const empty = document.createElement('div');
+    empty.className = 'notify-site is-empty';
+    empty.textContent = t('notifications.noSites');
+    list.appendChild(empty);
+    return;
+  }
+  for (const site of result.sites) {
+    const row = document.createElement('div');
+    row.className = 'notify-site';
+    const host = document.createElement('span');
+    host.className = 'notify-host';
+    host.textContent = site.host;
+    row.appendChild(host);
+    const make = (label, decision, css) => {
+      const button = document.createElement('button');
+      button.className = css + (site.decision === decision ? ' on' : '');
+      button.textContent = t(label);
+      button.addEventListener('click', async () => {
+        await window.gb.notify.site(site.origin, decision);
+        renderNotify();
+      });
+      return button;
+    };
+    row.appendChild(make('notifications.allow', 'allow', 'toggle'));
+    row.appendChild(make('notifications.block', 'deny', 'toggle'));
+    const forget = document.createElement('button');
+    forget.className = 'link-btn';
+    forget.textContent = t('notifications.forget');
+    forget.addEventListener('click', async () => {
+      await window.gb.notify.site(site.origin, 'forget');
+      renderNotify();
+    });
+    row.appendChild(forget);
+    list.appendChild(row);
+  }
+}
+
+function showNotifyAsk(payload) {
+  if (!payload || !payload.id) return;
+  notifyAsk = payload;
+  el('notify-ask-host').textContent = payload.host || '';
+  el('notify-ask').hidden = false;
+}
+
+async function answerNotifyAsk(allow) {
+  if (!notifyAsk) return;
+  const id = notifyAsk.id;
+  notifyAsk = null;
+  el('notify-ask').hidden = true;
+  await window.gb.notify.answer(id, allow === true);
+  if (el('notify-panel') && !el('notify-panel').hidden) renderNotify();
+}
+
+function installNotify() {
+  const toggle = el('notify-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('notify'));
+
+  const save = async (patch) => {
+    await window.gb.notify.set(patch);
+    renderNotify();
+  };
+
+  el('notify-mode-windows').addEventListener('click', () => save({ mode: 'windows' }));
+  el('notify-mode-window').addEventListener('click', () => save({ mode: 'window' }));
+  for (const node of cornerButtons()) {
+    node.addEventListener('click', () => save({ corner: node.dataset.corner }));
+  }
+
+  const width = el('notify-width');
+  width.addEventListener('input', () => {
+    el('notify-width-value').textContent = width.value + ' px';
+  });
+  width.addEventListener('change', () => save({ width: Number(width.value) }));
+
+  const seconds = el('notify-seconds');
+  seconds.addEventListener('input', () => {
+    el('notify-seconds-value').textContent = seconds.value + ' ' + t('notifications.secondsShort');
+  });
+  seconds.addEventListener('change', () => save({ seconds: Number(seconds.value) }));
+
+  el('notify-sound').addEventListener('change', () => save({ sound: el('notify-sound').value }));
+
+  el('notify-test').addEventListener('click', async () => {
+    const button = el('notify-test');
+    button.disabled = true;
+    const result = await window.gb.notify.test();
+    button.disabled = false;
+    const status = el('notify-status');
+    if (!result || !result.ok) status.textContent = t('notifications.testFailed');
+    else if (result.route === 'window') status.textContent = t('notifications.testWindow');
+    else status.textContent = t('notifications.testWindows');
+  });
+
+  el('notify-ask-allow').addEventListener('click', () => answerNotifyAsk(true));
+  el('notify-ask-block').addEventListener('click', () => answerNotifyAsk(false));
+  if (window.gb.notify.onAsk) window.gb.notify.onAsk(showNotifyAsk);
+}
+
 /* ---------- memory and disk ---------- */
 
 // What GB costs, measured from Electron's own numbers, and the one button that
@@ -902,6 +1047,7 @@ function openPanel(name) {
     quality: el('quality-panel'),
     footprint: el('footprint-panel'),
     privacy: el('privacy-panel'),
+    notify: el('notify-panel'),
   };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
@@ -911,6 +1057,7 @@ function openPanel(name) {
   if (name === 'quality' && el('quality-panel') && !el('quality-panel').hidden) renderQuality();
   if (name === 'footprint' && el('footprint-panel') && !el('footprint-panel').hidden) renderFootprint();
   if (name === 'privacy' && el('privacy-panel') && !el('privacy-panel').hidden) renderPrivacy();
+  if (name === 'notify' && el('notify-panel') && !el('notify-panel').hidden) renderNotify();
 }
 
 /* ---------- state from main ---------- */
@@ -1348,6 +1495,7 @@ function wire() {
   installQuality();
   installFootprint();
   installPrivacy();
+  installNotify();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());

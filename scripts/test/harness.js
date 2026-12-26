@@ -15,9 +15,24 @@ function tempDir(label) {
 function electronStub(userData) {
   const noop = () => {};
   class BrowserWindow {
-    constructor() {
+    constructor(options) {
+      this.options = options || {};
       this.webContents = { id: 1, send: noop, on: noop, isDestroyed: () => false };
       this.isDestroyed = () => false;
+      this.loadFile = noop;
+      this.loadURL = noop;
+      this.once = noop;
+      this.on = noop;
+      this.show = noop;
+      this.hide = noop;
+      this.focus = noop;
+      this.restore = noop;
+      this.destroy = noop;
+      this.close = noop;
+      this.setAlwaysOnTop = noop;
+      this.setPosition = noop;
+      this.setSize = noop;
+      this.isMinimized = () => false;
     }
     static getAllWindows() {
       return [];
@@ -48,6 +63,15 @@ function electronStub(userData) {
       dock: { hide: noop },
     },
     ipcMain: { handle: noop, on: noop, removeHandler: noop },
+    Notification: Object.assign(
+      function Notification(options) {
+        Notification.created.push(options || {});
+        this.on = noop;
+        this.show = noop;
+        this.close = noop;
+      },
+      { created: [], isSupported: () => true }
+    ),
     BrowserWindow,
     Menu: { buildFromTemplate: () => ({}), setApplicationMenu: noop, getApplicationMenu: () => null, popup: noop },
     MenuItem: function MenuItem() {},

@@ -18,6 +18,7 @@ module.exports = [
   require('./images'),
   require('./import'),
   require('./lock'),
+  require('./notifications'),
   require('./office'),
   require('./overlay'),
   require('./page'),

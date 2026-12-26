@@ -972,6 +972,10 @@ async function run(entry) {
     } catch (err) {
       console.error('[shot] error', err && err.message);
     }
+    // A verification that photographs the screen instead of a webContents needs
+    // the app alive for a moment after the captures are written.
+    const hold = Number(process.env.GB_HOLD_MS) || 0;
+    if (hold > 0) await new Promise((resolve) => setTimeout(resolve, hold));
     app.quit();
   }, 4000);
 }

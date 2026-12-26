@@ -931,5 +931,33 @@
     "whyTabs": "restored once after an update restart, then cleared.",
     "itemForms": "Forms and autofill:",
     "whyForms": "off. GB never fills a form and never stores an address or a card."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "mode": "Where alerts appear",
+    "modeWindows": "Windows notifications",
+    "modeWindow": "GB window",
+    "corner": "Corner of the screen",
+    "size": "Size",
+    "sound": "Sound",
+    "duration": "How long it stays",
+    "secondsShort": "s",
+    "test": "Show a test notification",
+    "testWindow": "It appeared in a GB window.",
+    "testWindows": "Handed to Windows. If nothing showed, check GB's notification settings in Windows.",
+    "testFailed": "Could not show the notification.",
+    "allow": "Allow",
+    "block": "Block",
+    "forget": "Forget",
+    "askHint": "wants to show notifications. Allow it?",
+    "noSites": "No site has asked yet.",
+    "windowsDecides": "With Windows notifications, Windows decides the corner, the size, the sound and how long it stays. Choose GB window to control them yourself.",
+    "gbDecides": "GB's window uses the corner, size, sound and duration above. Alerts that arrive while the site is closed still go through Windows.",
+    "testTitle": "Test notification",
+    "testBody": "This is how site notifications will look.",
+    "sound_chime": "Chime",
+    "sound_ding": "Ding",
+    "sound_pop": "Pop",
+    "sound_none": "No sound"
   }
 }

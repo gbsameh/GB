@@ -380,6 +380,7 @@ function readConfig() {
         fingerprinting: !!config.fingerprinting,
         httpsOnly: !!config.httpsOnly,
       };
+      notifyMode = config.notifyMode === 'window' ? 'window' : 'windows';
     }
   } catch (err) {
     /* defaults are fine */
@@ -419,7 +420,87 @@ function boot() {
   });
 }
 
+/* ---------- notifications ----------
+ * A page's own Notification API, routed to the main process so the panel's
+ * corner, size, sound and duration are the ones actually used. The patch runs
+ * in the page's world, before its scripts, and everything in it is guarded:
+ * a site that never notifies never notices it. In "windows" mode the shim hands
+ * every call straight to the real object, so Chromium behaves as it always did.
+ *
+ * Nothing here may require another file: a sandboxed tab preload cannot read
+ * one of its own modules, and doing so takes the whole preload down with it.
+ */
+
+/* notifications:start */
+const NOTIFY_SHIM =
+  '(function(){try{' +
+  'if(window.__gbNotifyShim)return;window.__gbNotifyShim=true;' +
+  "if(!window.__gbNotifyMode)window.__gbNotifyMode='windows';" +
+  'var Real=window.Notification;var seq=0;var handlers={};' +
+  'function fire(id,kind){var entry=handlers[id];if(!entry)return;' +
+  'var fn=kind==="click"?entry.onclick:entry.onclose;' +
+  'if(typeof fn==="function"){try{fn.call(entry.self,{type:kind})}catch(e){}}' +
+  'var list=(kind==="click"?entry.clicks:entry.closes)||[];' +
+  'for(var i=0;i<list.length;i++){try{list[i].call(entry.self,{type:kind})}catch(e){}}' +
+  'if(kind==="click")delete handlers[id];}' +
+  'window.addEventListener("message",function(event){var data=event.data;' +
+  'if(!data||data.__gbNotify!=="reply")return;' +
+  'if(data.kind==="shown"&&data.pageId&&handlers[data.pageId]){handlers[data.pageId].mainId=data.id;return;}' +
+  'if(data.kind==="click")fire(data.pageId,"click");},false);' +
+  'function GBNotification(title,options){var opts=options||{};' +
+  'if(window.__gbNotifyMode!=="window"||typeof Real!=="function")return new Real(title,options);' +
+  'seq+=1;var id="gbn"+seq;handlers[id]={self:null,clicks:[],closes:[]};' +
+  'var self={title:String(title==null?"":title),body:String(opts.body||""),icon:String(opts.icon||""),' +
+  'tag:String(opts.tag||""),silent:!!opts.silent,dir:String(opts.dir||""),lang:String(opts.lang||""),' +
+  'onclick:null,onclose:null,' +
+  'addEventListener:function(type,fn){var e=handlers[id];if(!e)return;' +
+  'if(type==="click")e.clicks.push(fn);else if(type==="close")e.closes.push(fn);},' +
+  'removeEventListener:function(){},' +
+  'close:function(){var e=handlers[id];if(!e)return;delete handlers[id];' +
+  'if(e.mainId)window.postMessage({__gbNotify:"close",id:e.mainId},"*");}};' +
+  'handlers[id].self=self;' +
+  'window.postMessage({__gbNotify:"show",id:id,title:self.title,body:self.body,icon:self.icon,silent:self.silent},"*");' +
+  'return self;}' +
+  'Object.defineProperty(GBNotification,"permission",{get:function(){return Real&&Real.permission?Real.permission:"granted"}});' +
+  'GBNotification.requestPermission=function(cb){if(Real&&Real.requestPermission)return Real.requestPermission(cb);' +
+  'if(typeof cb==="function"){try{cb("granted")}catch(e){}}return Promise.resolve("granted")};' +
+  'GBNotification.maxActions=0;window.Notification=GBNotification;' +
+  '}catch(e){}})()';
+
+let notifyMode = 'windows';
+
+function applyNotifyMode(mode) {
+  notifyMode = mode === 'window' ? 'window' : 'windows';
+  safe(() => webFrame.executeJavaScript('window.__gbNotifyMode = ' + JSON.stringify(notifyMode) + ';').catch(() => {}));
+}
+
+function installNotifications() {
+  safe(() => webFrame.executeJavaScript(NOTIFY_SHIM).catch(() => {}));
+  safe(() => webFrame.executeJavaScript('window.__gbNotifyMode = ' + JSON.stringify(notifyMode) + ';').catch(() => {}));
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.__gbNotify !== 'show') return;
+    ipcRenderer.send('notify:page-show', {
+      pageId: String(data.id || ''),
+      title: String(data.title || ''),
+      body: String(data.body || ''),
+      icon: String(data.icon || ''),
+      silent: data.silent === true,
+    });
+  });
+  ipcRenderer.on('gb:notify-shown', (_event, payload) => {
+    const data = payload || {};
+    window.postMessage({ __gbNotify: 'reply', kind: 'shown', pageId: data.pageId, id: data.id }, '*');
+  });
+  ipcRenderer.on('gb:notify-mode', (_event, payload) => {
+    applyNotifyMode(payload && payload.mode);
+  });
+}
+
+/* notifications:end */
+
 readConfig();
+installNotifications();
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', boot, { once: true });
