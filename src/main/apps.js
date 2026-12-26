@@ -194,18 +194,6 @@ function notificationsAllowedFor(contents) {
   return entry.notifications !== false;
 }
 
-// A site is asked "which browser are you?" and several of them refuse anything
-// they do not recognise. An app window answers with a plain Chrome string: the
-// same engine, without the Electron and GB tokens that trip those checks.
-function chromeUserAgent(base) {
-  const fallback = String(base || app.userAgentFallback || '');
-  return fallback
-    .replace(/\sElectron\/[\d.]+/g, '')
-    .replace(/\sGB\/[\d.]+/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
 function openWindow(entry) {
   const existing = windowsByApp.get(entry.id);
   if (existing && !existing.isDestroyed()) {
@@ -242,7 +230,6 @@ function openWindow(entry) {
   });
   // A link that wants a new window opens in the same window: an app is one page.
   const contents = win.webContents;
-  contents.setUserAgent(chromeUserAgent(contents.getUserAgent()));
   contents.setWindowOpenHandler(({ url }) => {
     const origin = originOf(url);
     if (origin && origin === entry.url) {
@@ -357,5 +344,4 @@ module.exports = {
   startupApps,
   originOf,
   idFor,
-  chromeUserAgent,
 };

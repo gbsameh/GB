@@ -24,6 +24,7 @@ const CHECKS = [
   'privacy',
   'notifications',
   'apps',
+  'user-agent',
 ];
 
 async function main() {

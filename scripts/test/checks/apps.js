@@ -55,15 +55,6 @@ exports.run = function run(harness) {
     fs.writeFileSync(path.join(dir, 'apps.json'), 'not json at all');
     check('a broken file reads as empty', apps.list().length === 0, 'threw or invented apps');
 
-    // Several sites refuse an Electron identity outright, so an app window
-    // answers with a plain Chrome string.
-    const cleaned = apps.chromeUserAgent(
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) GB/2.5.0 Chrome/156.0.0.0 Electron/45.8.2 Safari/537.36'
-    );
-    check('the app user agent hides Electron', cleaned.indexOf('Electron') === -1, cleaned);
-    check('the app user agent hides GB', cleaned.indexOf('GB/') === -1, cleaned);
-    check('the app user agent still names Chrome', cleaned.indexOf('Chrome/156') > 0, cleaned);
-
     return results;
   } finally {
     restore();

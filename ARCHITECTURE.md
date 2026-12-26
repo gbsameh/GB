@@ -69,6 +69,7 @@ the actual work and are required by the features that need them.
 | `privacy.js` | what GB keeps between visits, and the gate every history write goes through |
 | `notifications.js` | what a site may raise, and the two routes an alert can take |
 | `apps.js` | a site in its own window: installing, launching, the two switches and the shortcuts |
+| `user-agent.js` | the one identity every window reports to a site |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -165,6 +166,16 @@ agent, because several sites refuse an Electron identity outright - WhatsApp Web
 is one of them, and it shows a "use Chrome" wall until the identity is clean.
 `--gb-app=<id>` opens a single app (that is what a desktop shortcut runs) and
 `--gb-apps-startup` opens the apps that asked to start with Windows.
+
+## Identity
+
+`user-agent.js` sets the app-wide user agent once, before any window exists, to
+the same string with Electron's and GB's own tokens removed. The engine is
+Chromium, so reporting Chromium is the truth, and several sites refuse an
+Electron identity outright - WhatsApp Web shows a "use Chrome" wall instead of
+its page. Because it is the fallback rather than a per-window override, tabs,
+app windows, popups and service workers all report the same thing, and no window
+can drift back to the Electron string.
 
 ## Known weak spots
 

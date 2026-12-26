@@ -16,6 +16,7 @@ const browserWindows = require('./browser-window');
 const floating = require('./floating-video');
 const debug = require('./debug');
 const updater = require('./updater');
+const userAgent = require('./user-agent');
 const tools = require('./tools');
 const store = require('./store');
 const downloadQueue = require('./download-queue');
@@ -23,6 +24,11 @@ const downloadQueue = require('./download-queue');
 // The name drives the user-data folder (%APPDATA%\GB on Windows).
 app.setName(config.APP_NAME);
 app.setAppUserModelId(config.APP_ID);
+
+// Every window reports a plain Chromium identity: sites that refuse an Electron
+// user agent (WhatsApp Web, for one) would otherwise show a "use Chrome" wall
+// instead of the page. This runs before the first window exists.
+userAgent.apply();
 
 // Smooth scrolling and hardware video decode.
 app.commandLine.appendSwitch('enable-smooth-scrolling');
