@@ -887,5 +887,16 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "level": "Tab volume"
+  },
+  "quality": {
+    "title": "Video quality",
+    "preset": "Picture",
+    "presetOff": "As is",
+    "presetNatural": "Natural",
+    "presetVivid": "Vivid",
+    "presetCinema": "Cinema",
+    "presetSharp": "Sharper",
+    "prefer": "Ask the site for the best quality it has",
+    "ceiling": "GB plays what the site sends. If a site caps a video at 720p, nothing in the browser can make it 1080p. What GB does: asks the site for the best stream it offers, and improves how the picture looks on screen. The enhancement changes the look, it does not add detail that is not there."
   }
 }

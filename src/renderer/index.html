@@ -72,6 +72,7 @@
             <button id="downloads-toggle" data-icon="downloads" class="icon-btn" data-i18n-title="downloads.title" aria-label="downloads"></button>
             <span id="download-count" class="pill" hidden></span>
           </span>
+          <button id="quality-toggle" class="icon-btn" data-icon="gauge" data-i18n-title="quality.title" aria-label="video quality"></button>
           <button id="audio-toggle" class="icon-btn" data-icon="volume" data-i18n-title="audio.title" aria-label="audio mixer"></button>
           <button id="workspaces-toggle" class="icon-btn" data-icon="grid" data-i18n-title="workspaces.title" aria-label="workspaces"></button>
           <button id="share-toggle" class="icon-btn" data-icon="share" data-i18n-title="share.label" aria-label="share"></button>
@@ -169,6 +170,19 @@
         <div class="panel-row">
           <span id="tor-legal" class="hint legal"></span>
         </div>
+      </section>
+      <section id="quality-panel" class="panel quality-panel" hidden>
+        <div class="panel-row">
+          <span class="panel-label" data-i18n="quality.preset"></span>
+          <div id="quality-presets" class="segmented"></div>
+        </div>
+        <div class="panel-row">
+          <label class="panel-check">
+            <input id="quality-prefer" type="checkbox" />
+            <span data-i18n="quality.prefer"></span>
+          </label>
+        </div>
+        <p class="panel-hint" data-i18n="quality.ceiling"></p>
       </section>
       <section id="audio-panel" class="panel mixer-panel" hidden>
         <div class="panel-row">

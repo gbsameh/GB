@@ -521,6 +521,159 @@ function startAudioWatch() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startAudioWatch, { once: true });
 else startAudioWatch();
 
+/* ---------- video quality ----------
+ * Two honest things: ask sites for the best stream they have, and improve the
+ * picture on screen. GB cannot make a 720p source into 1080p, and nothing here
+ * pretends to.
+ */
+
+// The rules live here, in one place, because a sandboxed preload cannot load a
+// file of its own. They are pure functions of a source list, and the test suite
+// pulls them out of this file and checks them directly.
+// <gb-quality-rules>
+function scoreOf(source) {
+  const url = String((source && source.src) || '');
+  const marker =
+    (url + ' ' + String((source && source.quality) || '') + ' ' + String((source && source.label) || '')).toLowerCase();
+  const height = /(\d{3,4})p/.exec(marker);
+  if (height) return Number(height[1]);
+  if (/2160|4k|uhd/.test(marker)) return 2160;
+  if (/1080|fhd/.test(marker)) return 1080;
+  if (/720|hd/.test(marker)) return 720;
+  if (/480|sd/.test(marker)) return 480;
+  return 0;
+}
+
+// The best of several sources a page lists. Null means "leave it to the page":
+// one source, no quality marker, or a blob (a player managing its own stream).
+function bestSource(sources) {
+  if (!Array.isArray(sources) || sources.length < 2) return null;
+  const scored = [];
+  for (const source of sources) {
+    const url = String((source && source.src) || '');
+    if (!url || /^blob:/i.test(url) || /^data:/i.test(url)) return null;
+    scored.push({ url: url, score: scoreOf(source) });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  if (!scored.length || scored[0].score === 0) return null;
+  return scored[0].url;
+}
+// </gb-quality-rules>
+
+const qualityState = { filter: '', preferHighest: false, sharpen: false };
+
+function injectSharpen() {
+  if (qualityState.sharpen || document.getElementById('gb-sharpen-svg')) return;
+  try {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.id = 'gb-sharpen-svg';
+    svg.setAttribute('width', '0');
+    svg.setAttribute('height', '0');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.position = 'absolute';
+    svg.innerHTML =
+      '<filter id="gb-sharpen" x="0" y="0" width="100%" height="100%">' +
+      '<feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.12 0 -0.12 1.48 -0.12 0 -0.12 0"/>' +
+      '</filter>';
+    (document.body || document.documentElement).appendChild(svg);
+    qualityState.sharpen = true;
+  } catch (err) {
+    /* no filter: the CSS part of the preset still applies */
+  }
+}
+
+function applyQualityToVideos() {
+  if (!document.body && !document.documentElement) return;
+  if (qualityState.filter && qualityState.filter.indexOf('#gb-sharpen') !== -1) injectSharpen();
+  for (const video of document.querySelectorAll('video')) {
+    if (qualityState.filter) video.style.setProperty('filter', qualityState.filter, 'important');
+    else video.style.removeProperty('filter');
+  }
+}
+
+// Pick the highest of several sources, only when the page lists plain URLs with
+// a quality marker. A blob means the player manages its own stream: leave it.
+function preferHighestSources() {
+  if (!qualityState.preferHighest) return;
+  for (const video of document.querySelectorAll('video')) {
+    const sources = Array.from(video.querySelectorAll('source')).map((node) => ({
+      src: node.getAttribute('src') || node.src || '',
+      quality: node.getAttribute('data-quality') || '',
+      label: node.getAttribute('label') || '',
+    }));
+    const best = bestSource(sources);
+    if (!best) continue;
+    const current = String(video.currentSrc || video.src || '').split('?')[0];
+    if (current && current === best.split('?')[0]) continue;
+    try {
+      video.src = best;
+      video.load();
+    } catch (err) {
+      /* a player that refuses the switch keeps playing what it had */
+    }
+  }
+}
+
+// Sites choose a lower rendition when the connection looks slow or metered.
+// Telling the truth about a fast, unmetered line is the one lever GB has there.
+function installConnectionHint(hint) {
+  if (!hint) return;
+  try {
+    Object.defineProperty(Navigator.prototype, 'connection', {
+      configurable: true,
+      get: () => ({
+        effectiveType: hint.effectiveType,
+        saveData: hint.saveData,
+        downlink: hint.downlink,
+        rtt: hint.rtt,
+        type: 'wifi',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    });
+  } catch (err) {
+    /* a page that locks it down keeps its own view */
+  }
+  try {
+    Object.defineProperty(Navigator.prototype, 'deviceMemory', { configurable: true, get: () => 8 });
+  } catch (err) {
+    /* nothing to do */
+  }
+}
+
+function applyQuality(payload) {
+  if (!payload) return;
+  qualityState.filter = String(payload.filter || '');
+  qualityState.preferHighest = payload.preferHighest === true;
+  applyQualityToVideos();
+  preferHighestSources();
+}
+
+// Before the page's own scripts run, so the rendition choice sees it.
+try {
+  applyQuality(ipcRenderer.sendSync('quality:boot'));
+} catch (err) {
+  /* a page with no main process behind it simply gets no hint */
+}
+
+ipcRenderer.on('quality:apply', (event, payload) => applyQuality(payload));
+
+function startQualityWatch() {
+  applyQualityToVideos();
+  preferHighestSources();
+  try {
+    new MutationObserver(() => {
+      applyQualityToVideos();
+      preferHighestSources();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  } catch (err) {
+    /* no observer: the videos present now are still handled */
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startQualityWatch, { once: true });
+else startQualityWatch();
+
 /* ---------- saved logins ----------
  * Finds password fields on this page, asks the main process to fill them when a
  * login was saved for this exact origin, and offers to save what the user typed

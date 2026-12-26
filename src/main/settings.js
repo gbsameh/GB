@@ -98,6 +98,15 @@ const SCHEMA = {
       sites: { type: 'plain', default: {}, maxEntries: 300 },
     },
   },
+  // Video quality: the display preset, and whether GB asks sites for their best
+  // stream. The picture enhancement is off by default.
+  videoQuality: {
+    type: 'object',
+    fields: {
+      preset: { type: 'enum', values: ['off', 'natural', 'vivid', 'cinema', 'sharp'], default: 'off' },
+      preferHighest: { type: 'boolean', default: true },
+    },
+  },
   shields: { type: 'object', fields: SHIELD_FIELDS },
   siteOverrides: { type: 'map', default: {}, maxEntries: 400 },
   downloads: {

@@ -325,6 +325,53 @@ function installMixer() {
   }
 }
 
+/* ---------- video quality ---------- */
+
+// The presets and the "ask for the best stream" switch. The ceiling line under
+// them is the honest part: GB plays what the site sends.
+
+const QUALITY_LABELS = {
+  off: 'quality.presetOff',
+  natural: 'quality.presetNatural',
+  vivid: 'quality.presetVivid',
+  cinema: 'quality.presetCinema',
+  sharp: 'quality.presetSharp',
+};
+
+let qualityState = { preset: 'off', preferHighest: true };
+
+async function renderQuality() {
+  const result = await window.gb.quality.state();
+  if (!result || !result.ok) return;
+  qualityState = result.quality;
+  const row = el('quality-presets');
+  row.textContent = '';
+  for (const id of result.presets) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'seg-btn' + (id === result.quality.preset ? ' is-on' : '');
+    button.textContent = t(QUALITY_LABELS[id] || id);
+    button.addEventListener('click', async () => {
+      const next = await window.gb.quality.set({ preset: id });
+      if (next && next.ok) renderQuality();
+    });
+    row.appendChild(button);
+  }
+  el('quality-prefer').checked = result.quality.preferHighest === true;
+}
+
+function installQuality() {
+  const toggle = el('quality-toggle');
+  if (toggle) toggle.addEventListener('click', () => openPanel('quality'));
+  const prefer = el('quality-prefer');
+  if (prefer) {
+    prefer.addEventListener('change', async () => {
+      await window.gb.quality.set({ preferHighest: prefer.checked === true });
+      renderQuality();
+    });
+  }
+}
+
 /* ---------- toolbar ---------- */
 
 function updateToolbar() {
@@ -750,12 +797,18 @@ function handleDownloadEvent(data) {
 }
 
 function openPanel(name) {
-  const panels = { downloads: el('downloads-panel'), settings: el('settings-panel'), audio: el('audio-panel') };
+  const panels = {
+    downloads: el('downloads-panel'),
+    settings: el('settings-panel'),
+    audio: el('audio-panel'),
+    quality: el('quality-panel'),
+  };
   for (const [key, node] of Object.entries(panels)) {
     if (!node) continue;
     node.hidden = key !== name ? true : node.hidden ? false : true;
   }
   if (name === 'audio' && el('audio-panel') && !el('audio-panel').hidden) renderMixer();
+  if (name === 'quality' && el('quality-panel') && !el('quality-panel').hidden) renderQuality();
 }
 
 /* ---------- state from main ---------- */
@@ -1190,6 +1243,7 @@ function wire() {
   });
   el('downloads-toggle').addEventListener('click', () => openPanel('downloads'));
   installMixer();
+  installQuality();
   if (window.gb.audioOpen) window.gb.audioOpen(() => openPanel('audio'));
   if (window.gb.audioChanged) window.gb.audioChanged(() => renderMixer());
   el('settings-toggle').addEventListener('click', () => window.gb.openSettings());

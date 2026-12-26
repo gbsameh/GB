@@ -155,6 +155,11 @@ contextBridge.exposeInMainWorld('gb', {
     manager: () => invoke('downloads:manager'),
   },
 
+  quality: {
+    state: () => invoke('quality:state'),
+    set: (payload) => invoke('quality:set', payload || {}),
+  },
+
   audio: {
     state: (tabId) => invoke('audio:state', { tabId }),
     list: () => invoke('audio:list'),
