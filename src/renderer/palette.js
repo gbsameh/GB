@@ -118,6 +118,7 @@ if (typeof document !== 'undefined' && document.getElementById('palette')) {
     ];
     const list = [
       { title: translate('palette.actNewTab'), keywords: 'new tab', run: () => window.gb.tabs.create('') },
+      { title: translate('palette.actShot'), keywords: 'screenshot shot capture', run: () => window.gb.shot.start('visible') },
       { title: translate('palette.actNewPrivate'), keywords: 'private incognito', run: () => window.gb.window.newPrivate() },
       { title: translate('palette.actReload'), keywords: 'reload refresh', run: () => window.gb.tabs.nav('reload') },
       { title: translate('palette.actBack'), keywords: 'back', run: () => window.gb.tabs.nav('back') },

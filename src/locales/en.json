@@ -1024,6 +1024,27 @@
     "actApps": "Apps",
     "actExtensions": "Extensions",
     "actFootprint": "Memory and disk",
-    "clash": "Another GB action already uses that shortcut. Choose another."
+    "clash": "Another GB action already uses that shortcut. Choose another.",
+    "actShot": "Take a screenshot"
+  },
+  "shot": {
+    "title": "Screenshot",
+    "pen": "Pen",
+    "arrow": "Arrow",
+    "rect": "Rectangle",
+    "text": "Text",
+    "undo": "Undo",
+    "copy": "Copy",
+    "save": "Save",
+    "close": "Close",
+    "colour": "Colour",
+    "select": "Drag over the part you want",
+    "apply": "Use this part",
+    "cancel": "Cancel",
+    "copied": "Copied.",
+    "saved": "Saved.",
+    "saving": "Saving…",
+    "failed": "That did not work. Try again.",
+    "textPlaceholder": "Type here…"
   }
 }

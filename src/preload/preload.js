@@ -161,6 +161,13 @@ contextBridge.exposeInMainWorld('gb', {
     clear: () => invoke('privacy:clear'),
   },
 
+  shot: {
+    start: (mode) => invoke('shot:start', { mode: mode || 'visible' }),
+    copy: (dataUrl) => invoke('shot:copy', { dataUrl }),
+    save: (dataUrl, name) => invoke('shot:save', { dataUrl, name }),
+    close: () => invoke('shot:close'),
+  },
+
   palette: {
     state: () => invoke('palette:state'),
     setShortcut: (shortcut) => invoke('palette:set-shortcut', { shortcut }),

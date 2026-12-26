@@ -72,6 +72,7 @@ the actual work and are required by the features that need them.
 | `user-agent.js` | the one identity every window reports to a site |
 | `extensions.js` | experimental extensions: the list, the switch, removal and the folder picker |
 | `palette.js` | the command palette: the shortcut it answers to, what it lists, and the window space it borrows while open |
+| `screenshot.js` | screenshots with annotation: the capture, and the annotator window that draws on it |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
 | `debug-hooks.js` | development-only hooks, loaded only when `GB_SHOT` is set |
 
@@ -131,6 +132,16 @@ cleared from the memory panel without touching anything the user keeps. The
 memory panel reports GB's own processes, from Electron's metrics.
 
 ## What is remembered
+
+`screenshot.js` is the one place that takes a picture of a page and the one
+place that owns the annotator window. The annotator is its own frameless window,
+parented to the browser window and sized to its content, because the page is a
+native view above the chrome document and nothing drawn in the chrome can cover
+it. While it is open the page cannot be clicked; closing it changes nothing about
+the page, because the picture lives in that window and nowhere else. The drawing
+itself is in `src/annotator/`, which talks to the app through three channels
+(copy, save, close) and nothing else. Text is drawn with its direction set per
+run, so Arabic is shaped by the same text engine as the rest of the app.
 
 `palette.js` is the one place that answers the palette shortcut and decides how
 much of the window it takes while it is open. The page is a native view above

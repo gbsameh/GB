@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <link rel="stylesheet" href="annotator.css" />
+    <title>GB</title>
+  </head>
+  <body>
+    <header id="bar">
+      <div class="group" id="tools" role="group"></div>
+      <div class="group" id="colours" role="group"></div>
+      <button id="undo" class="icon" type="button"></button>
+      <span id="status" class="status" aria-live="polite"></span>
+      <div class="spacer"></div>
+      <button id="apply" class="primary" type="button" hidden></button>
+      <button id="copy" type="button"></button>
+      <button id="save" type="button"></button>
+      <button id="close" class="icon" type="button"></button>
+    </header>
+    <main id="stage">
+      <div id="frame"><canvas id="board"></canvas></div>
+      <div id="hint"></div>
+    </main>
+    <script src="annotator.js"></script>
+  </body>
+</html>

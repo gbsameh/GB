@@ -38,6 +38,7 @@ function actionFor(input) {
   if (ctrl && !shift && key === 'o') return 'open-file';
   if (ctrl && !shift && key === 'p') return 'print';
   if (ctrl && shift && key === 'p') return 'save-pdf';
+  if (ctrl && shift && key === 's') return 'screenshot';
   if (ctrl && shift && key === 'i') return 'devtools';
   if (key === 'f12') return 'devtools';
   return null;

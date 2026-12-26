@@ -32,6 +32,7 @@ module.exports = [
   require('./reader'),
   require('./settings'),
   require('./share'),
+  require('./screenshot'),
   require('./shields'),
   require('./sidebar'),
   require('./speech'),

@@ -27,6 +27,7 @@ const CHECKS = [
   'user-agent',
   'extensions',
   'palette',
+  'screenshot',
 ];
 
 async function main() {

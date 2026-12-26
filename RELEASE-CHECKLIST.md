@@ -41,6 +41,12 @@ Run every line before a zip. A release is only done when all of it passes.
 - [ ] Audio mixer: open the panel, set a tab's level and confirm the page's own
       media element takes the new volume, mute and unmute it, and confirm the
       level comes back on a fresh launch for the same site.
+- [ ] Screenshot: Ctrl+Shift+S opens the annotator over the page, the page is not
+      clickable while it is open, pen, arrow, rectangle and text all draw, undo
+      takes the last one back, copy puts the picture on the clipboard, save writes
+      a png with the offered name, and closing leaves the page as it was. In
+      Arabic the toolbar reads right to left and Arabic text on the picture is
+      joined and right to left.
 - [ ] Command palette: the shortcut opens it over the window, typing filters as
       you type, the arrows move and Enter runs the highlighted row, Escape closes
       it, an empty list fires nothing, a shortcut that clashes is refused, and in

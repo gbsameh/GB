@@ -43,6 +43,43 @@ async function run(entry) {
         const value = tab ? await tab.webContents.executeJavaScript(String(process.env.GB_EVAL_TAB), true) : 'no-tab';
         console.log('[eval-tab]', JSON.stringify(value));
       }
+      if (process.env.GB_SHOT_TEXT) {
+        // Type into the annotator with real key events. xdotool cannot send
+        // Arabic, and the shaping of that text is exactly what must be seen.
+        const { BrowserWindow } = require('electron');
+        const text = String(process.env.GB_SHOT_TEXT);
+        setTimeout(async () => {
+          const target = BrowserWindow.getAllWindows().find(
+            (w) => !w.isDestroyed() && w.webContents.getURL().includes('/annotator/'),
+          );
+          if (!target) {
+            console.log('[shot-text] no annotator');
+            return;
+          }
+          await target.webContents.executeJavaScript(
+            `(() => {
+               const button = document.querySelector('[data-tool="text"]');
+               if (button) button.click();
+               const board = document.getElementById('board');
+               const rect = board.getBoundingClientRect();
+               board.dispatchEvent(new PointerEvent('pointerdown', {
+                 clientX: rect.left + rect.width * 0.55,
+                 clientY: rect.top + rect.height * 0.10,
+                 bubbles: true,
+                 pointerId: 1,
+               }));
+               return true;
+             })()`,
+            true,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          for (const ch of text) target.webContents.sendInputEvent({ type: 'char', keyCode: ch });
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          target.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+          target.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+          console.log('[shot-text] typed', text.length);
+        }, Number(process.env.GB_SHOT_TEXT_DELAY || 9000));
+      }
       if (process.env.GB_IDLE_REAL_TEST) {
         // The same feature with the real clock: one minute, nothing forced.
         const autoMinimize = require('./auto-minimize');

@@ -201,6 +201,9 @@ function handleShortcut(entry, action) {
     case 'save-pdf':
       send(entry, 'share:save-pdf');
       break;
+    case 'screenshot':
+      require('./screenshot').start(entry, 'visible');
+      break;
     case 'lock-now':
       require('./lock-window').lockNow();
       break;
