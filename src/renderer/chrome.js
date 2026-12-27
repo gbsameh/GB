@@ -93,6 +93,7 @@ function applyLanguage(payload) {
   renderTorControls();
   renderQualityOptions();
   renderJobs();
+  renderShelf();
   updateBanners();
   renderFindCount();
   renderUpdatePill();
@@ -113,6 +114,13 @@ function createTabNode(id) {
   const title = document.createElement('span');
   title.className = 'tab-title';
 
+  // The loading line: a real progress bar along the bottom edge of the tab.
+  const line = document.createElement('span');
+  line.className = 'tab-line';
+  const fill = document.createElement('span');
+  fill.className = 'tab-line-fill';
+  line.appendChild(fill);
+
   const sleepMark = document.createElement('span');
   sleepMark.className = 'tab-sleep';
   sleepMark.innerHTML = window.GBIcons.markup('sleep', { size: 12, stroke: 2 });
@@ -131,8 +139,54 @@ function createTabNode(id) {
     if (event.button === 1) window.gb.tabs.close(Number(node.dataset.tabId));
   });
 
-  node.append(favicon, title, sleepMark, close);
+  node.append(favicon, title, sleepMark, close, line);
   return node;
+}
+
+// Two real recordings, played only when the setting is on. The bytes come over
+// IPC and are decoded with Web Audio: a file:// page cannot load media from
+// disk, and data: URLs are rejected by the same check.
+const tabSounds = { context: null, buffers: {}, failed: false };
+
+function soundContext() {
+  if (tabSounds.failed) return null;
+  if (!tabSounds.context) {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) {
+      tabSounds.failed = true;
+      return null;
+    }
+    try {
+      tabSounds.context = new Ctor();
+    } catch (err) {
+      tabSounds.failed = true;
+      return null;
+    }
+  }
+  return tabSounds.context;
+}
+
+async function playTabSound(which) {
+  if (!state.sounds) return;
+  const ctx = soundContext();
+  if (!ctx) return;
+  try {
+    if (!tabSounds.buffers[which]) {
+      const result = await window.gb.sounds.bytes('tab-' + which);
+      if (!result || !result.ok) return;
+      const bytes = result.data instanceof Uint8Array ? result.data : new Uint8Array(result.data);
+      tabSounds.buffers[which] = await ctx.decodeAudioData(bytes.buffer.slice(0));
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = which === 'open' ? 0.28 : 0.22;
+    source.buffer = tabSounds.buffers[which];
+    source.connect(gain).connect(ctx.destination);
+    if (ctx.state === 'suspended') await ctx.resume();
+    source.start(0);
+  } catch (err) {
+    /* no audio device, or a sound that will not decode: never break a tab */
+  }
 }
 
 function prefersReducedMotion() {
@@ -148,11 +202,24 @@ function renderTabs() {
     let node = container.querySelector('[data-tab-id="' + tab.id + '"]');
     if (!node) {
       node = createTabNode(tab.id);
-      container.appendChild(node);
+      // It arrives from the inline end and takes its space rather than
+      // appearing in it.
+      if (!prefersReducedMotion() && state.tabs.length > 1) {
+        node.classList.add('entering');
+        container.appendChild(node);
+        requestAnimationFrame(() => requestAnimationFrame(() => node.classList.remove('entering')));
+      } else {
+        container.appendChild(node);
+      }
+      playTabSound('open');
     }
     node.classList.toggle('active', tab.id === state.activeId);
     node.classList.toggle('loading', !!tab.loading);
     node.classList.toggle('sleeping', !!tab.sleeping);
+    node.classList.toggle('failed', !!tab.failed);
+    node.classList.toggle('loaded', !tab.loading && !tab.failed && (tab.progress || 0) >= 1);
+    const lineFill = node.querySelector('.tab-line-fill');
+    if (lineFill) lineFill.style.width = Math.round(Math.max(0, Math.min(1, tab.progress || 0)) * 100) + '%';
     node.classList.toggle('split', !!state.splitId && (tab.id === state.splitId || tab.id === state.activeId));
     const sleepMark = node.querySelector('.tab-sleep');
     if (sleepMark) sleepMark.hidden = !tab.sleeping;
@@ -181,6 +248,7 @@ function renderTabs() {
       continue;
     }
     node.classList.add('closing');
+    playTabSound('close');
     setTimeout(() => node.remove(), 140);
   }
 }
@@ -809,6 +877,15 @@ function installNotify() {
 // What GB costs, measured from Electron's own numbers, and the one button that
 // gives disk back: the caches that rebuild themselves.
 
+// A file size from bytes: KB, MB or GB, whichever reads best.
+function bytesText(value) {
+  const bytes = Number(value) || 0;
+  if (bytes >= 1024 * 1024 * 1024) return (Math.round((bytes / (1024 * 1024 * 1024)) * 10) / 10) + ' GB';
+  if (bytes >= 1024 * 1024) return (Math.round((bytes / (1024 * 1024)) * 10) / 10) + ' MB';
+  if (bytes >= 1024) return Math.round(bytes / 1024) + ' KB';
+  return bytes + ' B';
+}
+
 function sizeText(value) {
   const number = Number(value) || 0;
   if (number >= 1024) return (Math.round((number / 1024) * 10) / 10) + ' GB';
@@ -1282,6 +1359,49 @@ function renderQualityOptions() {
   }
 }
 
+// The shelf: the files that arrived, as tiles with their size, newest first.
+// It sits above the job list in the same panel rather than replacing it: the
+// list is about work in flight, the shelf is about what came out of it.
+async function renderShelf() {
+  const shelf = el('downloads-shelf');
+  if (!shelf) return;
+  let items = [];
+  try {
+    const result = await window.gb.downloads.shelf();
+    items = (result && result.items) || [];
+  } catch (err) {
+    items = [];
+  }
+  shelf.textContent = '';
+  shelf.hidden = items.length === 0;
+  if (!items.length) return;
+  const label = document.createElement('div');
+  label.className = 'shelf-label';
+  label.textContent = t('downloads.shelf');
+  shelf.appendChild(label);
+  const track = document.createElement('div');
+  track.className = 'shelf-track';
+  for (const item of items) {
+    const tile = document.createElement('button');
+    tile.className = 'shelf-tile' + (item.exists ? '' : ' missing');
+    tile.title = item.path;
+    const name = document.createElement('span');
+    name.className = 'shelf-name';
+    name.textContent = item.name || '';
+    const size = document.createElement('span');
+    size.className = 'shelf-size';
+    size.dir = 'ltr';
+    size.textContent = bytesText(item.size);
+    tile.append(name, size);
+    tile.addEventListener('click', () => {
+      if (!item.exists) return;
+      window.gb.downloads.openFile(item.path);
+    });
+    track.appendChild(tile);
+  }
+  shelf.appendChild(track);
+}
+
 function renderJobs() {
   const list = el('job-list');
   if (!list) return;
@@ -1402,6 +1522,7 @@ function openPanel(name) {
 
 function applyTabsState(payload) {
   state.tabs = payload.tabs || [];
+  state.sounds = payload.sounds === true;
   if (payload.sidebar) state.sidebar = Object.assign({}, state.sidebar, payload.sidebar);
   state.activeId = payload.activeId;
   state.bookmarked = !!payload.bookmarked;

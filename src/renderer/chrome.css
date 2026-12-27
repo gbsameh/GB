@@ -155,6 +155,7 @@ button {
 /* ---------- tabs ---------- */
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -1912,3 +1913,177 @@ body.sidebar-dragging * {
 }
 
 .ext-error-list li { margin: 2px 0; word-break: break-word; }
+
+/* ---------- the loading line ----------
+   Drawn along the bottom edge of the tab from the load's real progress: the
+   width is the furthest milestone the page has reached, never a timer. */
+
+.tab-line {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tab-line-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  /* Reads on a light strip as well as a dark one. */
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--accent) 55%, #000);
+  transition: width 140ms linear, opacity 240ms ease-out;
+}
+
+/* A finished load takes the line away instead of leaving it full. */
+.tab.loaded .tab-line-fill {
+  opacity: 0;
+}
+
+/* A failed load stops where it got to, with a gap cut at that point, and stays
+   broken until the tab is reloaded or closed. */
+.tab.failed .tab-line-fill {
+  border-inline-end: 10px solid transparent;
+  background-clip: padding-box;
+  opacity: 1;
+}
+
+/* A broken line reads as a break, not as a thin load: it is a touch thicker. */
+.tab.failed .tab-line {
+  height: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-line-fill { transition: none; }
+}
+
+/* ---------- tabs behave like paper ----------
+   Short on purpose: a browser that feels slow to animate is worse than one
+   that does not animate at all. */
+
+.tab {
+  transition: transform 140ms ease-out, opacity 120ms linear, flex-basis 120ms ease-out,
+    background-color 140ms linear, filter 160ms linear;
+}
+
+/* A new tab slides in from the inline end and takes its space rather than
+   appearing in it. */
+.tab.entering {
+  flex-basis: 0;
+  min-width: 0;
+  opacity: 0;
+  transform: translateX(12px);
+}
+
+/* Closing takes the space away with a short settle instead of a snap. */
+.tab.leaving {
+  flex-basis: 0;
+  min-width: 0;
+  opacity: 0;
+  padding-inline: 0;
+}
+
+/* The tab taking over from a closed one rises as it does; the lift itself is
+   the existing hover/activate rule, kept in one place. */
+
+/* A sleeping tab loses its colour and breathes very slowly. */
+.tab.sleeping {
+  filter: grayscale(0.65);
+  animation: tab-breathe 4.5s ease-in-out infinite;
+}
+
+/* Waking restores the colour and lifts it. */
+.tab.sleeping.active {
+  filter: grayscale(0.2);
+  transform: translateY(-2px);
+}
+
+@keyframes tab-breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+  .tab.sleeping {
+    animation: none;
+    opacity: 0.8;
+  }
+  .tab.entering,
+  .tab.leaving {
+    transform: none;
+  }
+}
+
+/* ---------- the downloads shelf ----------
+   Files that arrived, as tiles with their size. The job list above it is about
+   work in flight; this is about what came out of it. */
+
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shelf-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.shelf-track {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.shelf-tile {
+  flex: 0 0 auto;
+  width: 136px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.shelf-tile:hover {
+  background: var(--surface-2);
+}
+
+.shelf-name {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shelf-size {
+  font-size: 11px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+.shelf-tile.missing {
+  opacity: 0.5;
+  cursor: default;
+}

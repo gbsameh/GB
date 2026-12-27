@@ -153,6 +153,8 @@ contextBridge.exposeInMainWorld('gb', {
     cancel: (jobId) => invoke('downloads:cancel', { jobId }),
     openFolder: () => invoke('downloads:open-folder'),
     manager: () => invoke('downloads:manager'),
+    shelf: () => invoke('downloads:shelf'),
+    openFile: (path) => invoke('downloads:open-file', { path }),
   },
 
   privacy: {
@@ -173,6 +175,10 @@ contextBridge.exposeInMainWorld('gb', {
     setShortcut: (shortcut) => invoke('palette:set-shortcut', { shortcut }),
     space: (open) => invoke('palette:space', { open: open === true }),
     onToggle: subscribe('palette:toggle'),
+  },
+
+  sounds: {
+    bytes: (name) => invoke('sounds:bytes', { name }),
   },
 
   extensions: {

@@ -242,6 +242,32 @@ console output of extension pages, and a page that crashes. The panel shows the
 count and the last line per extension, and the rest one click away. Manifest
 v2 extensions load today but Chrome is retiring them, and v3 support is partial.
 
+## The look of the thing
+
+The tab strip carries the browser's one piece of identity: the loading line.
+`tabs.js` records a real milestone for every load (start, `dom-ready`, the main
+frame finished, stop) and freezes it on a failure; the renderer draws a 2px line
+along the bottom edge of the tab whose width is that milestone. Nothing is timed
+and nothing loops, so the line is only ever as long as the load actually is, and
+a broken load keeps its gap until the tab reloads. The line grows from the inline
+start, which means right to left in Arabic.
+
+Tabs move like paper: a new tab takes its space instead of appearing in it, a
+closed one settles rather than snapping, a sleeping one desaturates and breathes
+slowly. Every duration is 120 to 160 ms and all of it is off under
+`prefers-reduced-motion`.
+
+Two recordings ship as `src/renderer/sounds/` (a paper slide and a soft click,
+both listed in THIRD-PARTY-NOTICES.md with their licence). They are off by
+default with a switch in settings. The bytes reach the renderer over the
+`sounds:bytes` channel and are decoded with Web Audio, because the chrome page is
+a `file://` document and Chromium refuses to load media from that origin.
+
+The downloads panel carries a shelf above its job list: the files that arrived,
+as tiles with their size, read from the same history the downloads page keeps, so
+it survives a restart. The list is work in flight, the shelf is what came out of
+it, which is why one did not replace the other.
+
 ## Known weak spots
 
 - `src/renderer/chrome.js` is still one module of about 1,300 lines. It is the

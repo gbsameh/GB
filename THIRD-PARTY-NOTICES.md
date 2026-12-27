@@ -4,6 +4,12 @@ Bundled filter lists (unmodified, as published by EasyList):
 - EasyList (CC BY-SA 3.0 / GPLv3) - assets/filters/easylist.txt
 - EasyPrivacy (GPLv3 / CC BY-SA 3.0) - assets/filters/easyprivacy.txt
 
+Bundled sounds (both unmodified recordings, trimmed and level-adjusted):
+- src/renderer/sounds/tab-open.wav - "Turning a page", by planish, public domain,
+  https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg
+- src/renderer/sounds/tab-close.wav - "Computer mouse single click", by Darklanlan,
+  CC0, https://commons.wikimedia.org/wiki/File:Computer_mouse_single_click.ogg
+
 Runtime dependencies:
 - Electron (MIT)
 - @ghostery/adblocker-electron (MPL-2.0)

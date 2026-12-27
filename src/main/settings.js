@@ -76,6 +76,14 @@ const SCHEMA = {
       target: { type: 'enum', values: ['', 'ar', 'en'], default: '' },
     },
   },
+  // The two paper sounds. Off by default: he asked for a quiet browser by
+  // default and a switch for anyone who wants the sound.
+  sounds: {
+    type: 'object',
+    fields: {
+      tabs: { type: 'boolean', default: false },
+    },
+  },
   tabs: {
     type: 'object',
     fields: {

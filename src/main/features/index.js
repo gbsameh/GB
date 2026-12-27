@@ -32,6 +32,7 @@ module.exports = [
   require('./read-later'),
   require('./reader'),
   require('./settings'),
+  require('./sounds'),
   require('./share'),
   require('./screenshot'),
   require('./shields'),

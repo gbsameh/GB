@@ -132,6 +132,8 @@ class TabManager extends EventEmitter {
       url: startUrl,
       host: hostnameOf(startUrl),
       loading: true,
+      progress: 0,
+      failed: false,
       favicon: null,
       error: null,
       // Filled in by the page's own preload: how many voices the machine has,
@@ -191,6 +193,8 @@ class TabManager extends EventEmitter {
     }
     tab.error = null;
     tab.loading = true;
+    tab.progress = 0;
+    tab.failed = false;
     tab.url = url;
     tab.host = hostnameOf(url);
     adblock.setSite(tab.webContents.id, url);
@@ -226,13 +230,30 @@ class TabManager extends EventEmitter {
       this.emitChange();
     });
 
+    // The loading line is drawn from these, not from a timer: every step is an
+    // event the page actually reached.
+    const step = (value) => {
+      if (!tab.loading) return;
+      if (value > (tab.progress || 0)) tab.progress = value;
+      this.emitChange();
+    };
+
     wc.on('did-start-loading', () => {
       tab.loading = true;
+      tab.failed = false;
+      tab.progress = 0.08;
       this.emitChange();
+    });
+
+    wc.on('dom-ready', () => step(0.55));
+
+    wc.on('did-frame-finish-load', (event, isMainFrame) => {
+      if (isMainFrame) step(0.85);
     });
 
     wc.on('did-stop-loading', () => {
       tab.loading = false;
+      if (!tab.failed) tab.progress = 1;
       this.recordVisit(tab);
       this.emitChange();
     });
@@ -263,6 +284,8 @@ class TabManager extends EventEmitter {
       if (errorCode === -3) return; // ERR_ABORTED: the user navigated away
       tab.error = { code: errorCode, description: String(errorDescription || ''), url: validatedURL || tab.url };
       tab.loading = false;
+      // The line stops where it got to and stays broken there.
+      tab.failed = true;
       this.emit('load-error', tab, tab.error);
       this.emitChange();
     });
@@ -625,6 +648,8 @@ class TabManager extends EventEmitter {
           host: tab.host,
           favicon: tab.favicon,
           loading: tab.loading,
+          progress: tab.progress || 0,
+          failed: !!tab.failed,
           error: tab.error,
           active: tab.id === this.activeId,
           muted: !!tab.muted,
@@ -824,6 +849,13 @@ TabManager.prototype.state = function state() {
     const tab = this.tabs.get(item.id);
     item.sleeping = !!(tab && tab.sleeping);
     if (item.sleeping) sleeping += 1;
+  }
+  // The paper sounds are a setting, and the strip is the only thing that plays
+  // them, so the state carries the switch.
+  try {
+    result.sounds = require('./settings').get('sounds.tabs') === true;
+  } catch (err) {
+    result.sounds = false;
   }
   result.sleepingCount = sleeping;
   result.liveCount = result.tabs.length - sleeping;

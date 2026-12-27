@@ -78,7 +78,8 @@
     "sourceStream": "the video stream itself",
     "sourcePage": "the page URL (yt-dlp)",
     "bestOnPage": "Download the best video on this page",
-    "audioFromPage": "Audio from the page"
+    "audioFromPage": "Audio from the page",
+    "shelf": "Recent files"
   },
   "menu": {
     "newTab": "New tab",
@@ -201,7 +202,7 @@
     "pickDownloadFolder": "Choose the downloads folder",
     "dataSaver": "Data saver",
     "dataSaverHint": "Holds images and media until you ask for them, and stops autoplay.",
-    "sleepMinutes": "Tab sleeping (minutes)",
+    "sleepMinutes": "Idle tabs",
     "sleepMinutesHint": "An idle tab is discarded and rebuilt when you return. Zero turns it off.",
     "perf": "Performance",
     "perfValue": "{mem} MB memory, {live} live tabs, {sleeping} sleeping, {data} downloaded this session",
@@ -246,7 +247,11 @@
     "sidebarSideHint": "Automatic puts it on the right in Arabic and on the left in English.",
     "sidebarAuto": "Automatic",
     "sidebarLeft": "Left",
-    "sidebarRight": "Right"
+    "sidebarRight": "Right",
+    "tabSounds": "Tab sounds",
+    "tabSoundsHint": "A paper slide when a tab opens and a soft click when one closes. Off by default.",
+    "sleepOn": "A tab you are not using is unloaded after {n} minutes and reloads when you come back to it. It frees about 430 MB with five tabs open. Set 0 to turn it off.",
+    "sleepOff": "Idle tabs are never unloaded. Set 30 to free about 430 MB with five tabs open."
   },
   "tor": {
     "label": "Tor",

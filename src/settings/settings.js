@@ -85,6 +85,13 @@ function segmented(options, current, onSelect) {
   return wrap;
 }
 
+// "Tabs you are not using are unloaded after 30 minutes and reload when you
+// come back" - said plainly, and it changes as the number changes.
+function sleepStateText(minutes) {
+  if (!minutes) return t('settings.sleepOff');
+  return t('settings.sleepOn', { n: minutes });
+}
+
 function row(labelKey, hint, control, searchExtra) {
   const node = document.createElement('div');
   node.className = 'row';
@@ -1201,15 +1208,36 @@ function buildLanguage() {
 function buildAbout() {
   const node = section('about', 'settings.section.about', 'settings.section.aboutHint');
   node.appendChild(row('settings.version', S.appName + ' ' + S.version, [], 'version about'));
-  const sleepMinutes = (S.settings.tabs && S.settings.tabs.sleepMinutes) || 0;
+  // The tab row says what it is doing and when, in the reader's own language,
+  // instead of leaving a bare number in a box.
+  const sleepMinutes = Number((S.settings.tabs && S.settings.tabs.sleepMinutes) || 0);
   const sleepInput = document.createElement('input');
   sleepInput.type = 'number';
   sleepInput.min = '0';
   sleepInput.max = '1440';
   sleepInput.value = String(sleepMinutes);
   sleepInput.style.width = '80px';
-  sleepInput.addEventListener('change', () => save('tabs.sleepMinutes', Number(sleepInput.value) || 0));
-  node.appendChild(row('settings.sleepMinutes', t('settings.sleepMinutesHint'), sleepInput, 'sleeping tabs memory discard'));
+  const sleepRow = row('settings.sleepMinutes', sleepStateText(sleepMinutes), sleepInput, 'sleeping tabs memory discard');
+  const sleepHint = sleepRow.querySelector('.row-hint');
+  sleepInput.addEventListener('input', () => {
+    if (sleepHint) sleepHint.textContent = sleepStateText(Number(sleepInput.value) || 0);
+  });
+  sleepInput.addEventListener('change', () => {
+    const value = Math.max(0, Math.min(1440, Number(sleepInput.value) || 0));
+    sleepInput.value = String(value);
+    if (sleepHint) sleepHint.textContent = sleepStateText(value);
+    save('tabs.sleepMinutes', value);
+  });
+  node.appendChild(sleepRow);
+  // The two paper sounds, next to the tab setting they belong with. Off by
+  // default, and the switch says what it does rather than just "sounds".
+  const soundOn = !!(S.settings.sounds && S.settings.sounds.tabs);
+  const soundInput = document.createElement('input');
+  soundInput.type = 'checkbox';
+  soundInput.checked = soundOn;
+  soundInput.addEventListener('change', () => save('sounds.tabs', soundInput.checked));
+  node.appendChild(row('settings.tabSounds', t('settings.tabSoundsHint'), soundInput, 'sounds tab open close paper click audio'));
+
   const perf = S.perf || {};
   const perfText = t('settings.perfValue', { mem: perf.memoryMB || 0, live: perf.live || 0, sleeping: perf.sleeping || 0, data: formatBytes(perf.downloaded || 0) });
   node.appendChild(row('settings.perf', perfText, [], 'performance memory tabs data session'));
