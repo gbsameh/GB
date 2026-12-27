@@ -46,9 +46,25 @@ jobs:
             Write-Error 'the smoke test did not finish in four minutes'
             exit 1
           }
-          if (Test-Path $out) { Get-Content $out }
           if ($p.ExitCode -ne 0) {
+            if (Test-Path $out) { Get-Content $out }
             Write-Error "the smoke test failed with exit code $($p.ExitCode)"
+            exit 1
+          }
+          # A clean exit is not enough: the report has to exist and say ok, or
+          # the app quit for a reason that proves nothing.
+          if (-not (Test-Path $out)) {
+            Write-Error "the smoke test exited 0 but wrote no report at $out"
+            exit 1
+          }
+          $report = Get-Content $out -Raw | ConvertFrom-Json
+          $report | ConvertTo-Json -Depth 6
+          if (-not $report.ok) {
+            Write-Error "the smoke report says the app did not render"
+            exit 1
+          }
+          if (-not $report.packaged) {
+            Write-Error "the smoke test ran unpackaged, so it did not test the build we ship"
             exit 1
           }
 

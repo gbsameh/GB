@@ -101,6 +101,10 @@ if (!gotLock) {
     // installed before the first one exists.
     palette.install();
 
+    // Extension errors and load-time warnings are collected from the first
+    // window on, so the extensions panel can show them instead of a terminal.
+    require('./extension-log').install();
+
     // Auto-minimize when idle: the watcher runs from the first window on, and
     // does nothing at all while the setting is off.
     require('./auto-minimize').install();

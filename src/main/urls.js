@@ -4,7 +4,7 @@
 
 const config = require('./config');
 
-const SAFE_SCHEMES = new Set(['http:', 'https:', 'about:', 'gb:']);
+const SAFE_SCHEMES = new Set(['http:', 'https:', 'about:', 'gb:', 'chrome-extension:']);
 
 function hostnameOf(url) {
   try {

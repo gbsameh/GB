@@ -71,6 +71,7 @@ the actual work and are required by the features that need them.
 | `apps.js` | a site in its own window: installing, launching, the two switches and the shortcuts |
 | `user-agent.js` | the one identity every window reports to a site |
 | `extensions.js` | experimental extensions: the list, the switch, removal and the folder picker |
+| `extension-log.js` | what an extension reported to nobody: load-time warnings, console errors and crashes, kept per extension for the panel |
 | `palette.js` | the command palette: the shortcut it answers to, what it lists, and the window space it borrows while open |
 | `screenshot.js` | screenshots with annotation: the capture, and the annotator window that draws on it |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
@@ -222,7 +223,11 @@ removing it unloads it and forgets the folder without ever deleting it. Because
 the engine is Electron's, a content script and an extension's own page work and
 most of the rest does not: there is no toolbar button wired to GB's chrome, no
 Chrome Web Store install, and only the `chrome.*` surface Electron implements.
-The panel says this in one line rather than leaving him to discover it. Manifest
+The panel says this in one line rather than leaving him to discover it.
+`extension-log.js` keeps what the engine reports and nobody sees otherwise: the
+load-time warnings (a permission the engine does not know is dropped there), the
+console output of extension pages, and a page that crashes. The panel shows the
+count and the last line per extension, and the rest one click away. Manifest
 v2 extensions load today but Chrome is retiring them, and v3 support is partial.
 
 ## Known weak spots

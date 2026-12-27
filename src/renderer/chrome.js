@@ -447,6 +447,47 @@ async function renderExtensions() {
     meta.title = item.path;
     text.appendChild(name);
     text.appendChild(meta);
+
+    // What the extension reported to nobody: a load warning or an error from
+    // its own pages, with the rest one click away.
+    if (item.errorCount) {
+      const last = (item.errors && item.errors.length ? item.errors[item.errors.length - 1] : null) || null;
+      const errors = document.createElement('div');
+      errors.className = 'ext-errors';
+      // The count is a number and the message is usually English, so both are
+      // isolated: Arabic bidi otherwise reorders them into "· أخطاء 2".
+      const summary = document.createElement('span');
+      summary.className = 'ext-error-count';
+      summary.dir = 'ltr';
+      summary.textContent = t(item.errorCount === 1 ? 'extensions.errorsOne' : 'extensions.errors', { n: item.errorCount });
+      errors.appendChild(summary);
+      if (last) {
+        const message = document.createElement('span');
+        message.className = 'ext-error-text';
+        message.dir = 'ltr';
+        message.textContent = last.text.slice(0, 90);
+        errors.appendChild(message);
+      }
+      const more = document.createElement('button');
+      more.className = 'link-btn';
+      more.textContent = t('extensions.showErrors');
+      const detail = document.createElement('ul');
+      detail.className = 'ext-error-list';
+      detail.hidden = true;
+      for (const entry of item.errors || []) {
+        const line = document.createElement('li');
+        line.textContent = (entry.at || '').slice(11, 19) + ' ' + entry.level + ': ' + entry.text;
+        detail.appendChild(line);
+      }
+      more.addEventListener('click', () => {
+        detail.hidden = !detail.hidden;
+        more.textContent = detail.hidden ? t('extensions.showErrors') : t('extensions.hideErrors');
+      });
+      errors.appendChild(more);
+      text.appendChild(errors);
+      text.appendChild(detail);
+    }
+
     row.appendChild(text);
 
     const toggle = document.createElement('button');

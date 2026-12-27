@@ -996,7 +996,11 @@
     "on": "On",
     "off": "Off",
     "popup": "Open its page",
-    "remove": "Remove"
+    "remove": "Remove",
+    "errors": "{n} errors",
+    "showErrors": "Show all",
+    "hideErrors": "Hide",
+    "errorsOne": "1 error"
   },
   "palette": {
     "placeholder": "Type an address, a tab, or a command...",

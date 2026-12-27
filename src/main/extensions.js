@@ -10,6 +10,7 @@
 // the panel says what is missing rather than pretending.
 
 const { BrowserWindow, app, dialog, session } = require('electron');
+const extensionLog = require('./extension-log');
 const fs = require('fs');
 const path = require('path');
 
@@ -102,6 +103,10 @@ function entryFor(item, loaded) {
     popup: popupPath(manifest),
     contentScripts: contentScriptCount(manifest),
     error: item.error || '',
+    // What the extension reported to nobody: load-time permission warnings and
+    // anything its pages wrote to their console.
+    errorCount: extensionLog.countFor(extension ? extension.id : '', item.path),
+    errors: extensionLog.forExtension(extension ? extension.id : '', item.path, 10),
   };
 }
 
@@ -236,6 +241,7 @@ async function pickFolder(parent) {
 
 module.exports = {
   list,
+  log: extensionLog,
   add,
   setEnabled,
   remove,

@@ -996,7 +996,11 @@
     "on": "شغالة",
     "off": "مقفولة",
     "popup": "افتح صفحتها",
-    "remove": "امسح"
+    "remove": "امسح",
+    "errors": "{n} أخطاء",
+    "showErrors": "عرض الكل",
+    "hideErrors": "إخفاء",
+    "errorsOne": "خطأ واحد"
   },
   "palette": {
     "placeholder": "اكتب عنوان، أو اسم تاب، أو أمر…",

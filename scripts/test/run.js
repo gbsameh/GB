@@ -30,6 +30,7 @@ const CHECKS = [
   'screenshot',
   'shared-payload',
   'dev-hooks',
+  'extension-log',
 ];
 
 async function main() {

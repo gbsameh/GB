@@ -23,5 +23,13 @@ exports.run = function run(harness) {
   check('data: is never followed', resolve('data:text/html,<b>x</b>').isSearch, true);
   check('empty input does nothing', resolve('   '), null);
   check('hostnameOf strips the port', urls.hostnameOf('https://example.com:8443/x'), 'example.com');
+  // An extension page is an address, not a search: it used to go to the search
+  // engine, which is how chrome-extension://... ended up on DuckDuckGo.
+  check(
+    'an extension page is an address',
+    resolve('chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html').url,
+    'chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html',
+  );
+  check('an extension page is not a search', resolve('chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html').isSearch, false);
   return results;
 };
