@@ -58,6 +58,21 @@ body.private {
   margin: auto 0;
 }
 
+/* The start page lockup: the mark sits beside the wordmark on the same line.
+   The mark's box is 0.88 of the wordmark size, which puts its ink level with
+   the cap height of the letters; the gap is a quarter of the mark, from
+   brand.css. */
+.brand {
+  font-size: clamp(64px, 12vw, 112px);
+  --gb-mark-size: 0.88em;
+}
+
+.brand .wordmark {
+  font-size: 1em;
+  padding-inline-start: 0;
+  padding-inline-end: 0.14em;
+}
+
 .wordmark {
   font-family: var(--font-heading, inherit);
   font-size: clamp(64px, 12vw, 112px);

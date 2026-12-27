@@ -8,10 +8,14 @@
     />
     <title>GB</title>
     <link rel="stylesheet" href="start.css" />
+    <link rel="stylesheet" href="../renderer/brand.css" />
   </head>
   <body>
     <main class="stage">
-      <div class="wordmark" aria-hidden="true">GB</div>
+      <div class="brand gb-lockup">
+        <span data-gb-mark aria-hidden="true"></span>
+        <div class="wordmark" aria-hidden="true">GB</div>
+      </div>
       <p class="tagline" id="tagline"></p>
 
       <form class="search" id="search-form" autocomplete="off">
@@ -49,6 +53,7 @@
       </section>
     </main>
     <footer class="footer" id="footer"></footer>
+    <script src="../renderer/brand.js"></script>
     <script src="start.js"></script>
   </body>
 </html>

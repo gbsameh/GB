@@ -192,6 +192,7 @@ window.gbApplyLanguage = async () => {
 };
 
 async function main() {
+  if (window.GBBrand) window.GBBrand.render(document);
   const params = new URLSearchParams(window.location.search);
   state.isPrivate = params.get('private') === '1';
   state.isTor = params.get('tor') === '1';

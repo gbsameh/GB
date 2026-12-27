@@ -119,6 +119,7 @@
   },
   "settings": {
     "title": "الإعدادات",
+    "version": "الإصدار",
     "appearance": "المظهر",
     "mode": "الوضع",
     "light": "نهاري",

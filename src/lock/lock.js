@@ -3,6 +3,8 @@
 // Lock screen page.
 
 const el = (id) => document.getElementById(id);
+
+if (window.GBBrand) window.GBBrand.render(document);
 let strings = {};
 let retryUntil = 0;
 let timer = null;

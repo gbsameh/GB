@@ -1207,6 +1207,12 @@ function buildLanguage() {
 
 function buildAbout() {
   const node = section('about', 'settings.section.about', 'settings.section.aboutHint');
+  // The mark and the wordmark, at reading size, above the version row.
+  const brand = document.createElement('div');
+  brand.className = 'about-brand gb-lockup';
+  brand.innerHTML =
+    '<span data-gb-mark aria-hidden="true"></span><span class="about-wordmark">GB</span>';
+  node.appendChild(brand);
   node.appendChild(row('settings.version', S.appName + ' ' + S.version, [], 'version about'));
   // The tab row says what it is doing and when, in the reader's own language,
   // instead of leaving a bare number in a box.
@@ -1370,9 +1376,13 @@ function render() {
     content.appendChild(build());
   }
 
-  el('title').textContent = t('settings.title');
+  // The header keeps the mark; only the words next to it change with the language.
+  const titleText = el('title').querySelector('.title-text');
+  if (titleText) titleText.textContent = t('settings.title');
+  else el('title').textContent = t('settings.title');
   el('search').placeholder = t('settings.search');
   window.GBIcons.render(document);
+  if (window.GBBrand) window.GBBrand.render(document);
   applySearch();
 }
 

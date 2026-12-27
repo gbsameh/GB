@@ -281,6 +281,7 @@ async function createBrowserWindow(options = {}) {
   const glass = transparency.window === true;
 
   const win = new BrowserWindow({
+    icon: path.join(__dirname, '..', '..', 'assets', 'icon.png'),
     width: 1280,
     height: 840,
     minWidth: 720,

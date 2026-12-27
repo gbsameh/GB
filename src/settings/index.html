@@ -4,11 +4,15 @@
     <meta charset="utf-8" />
     <title>GB</title>
     <link rel="stylesheet" href="settings.css" />
+    <link rel="stylesheet" href="../renderer/brand.css" />
   </head>
   <body>
     <div id="app">
       <header id="head">
-        <div id="title" class="title">GB</div>
+        <div id="title" class="title gb-lockup">
+          <span data-gb-mark aria-hidden="true"></span>
+          <span class="title-text">GB</span>
+        </div>
         <label class="search">
           <span data-icon="search" data-icon-size="16"></span>
           <input id="search" type="search" autocomplete="off" spellcheck="false" />
@@ -21,6 +25,7 @@
       </div>
     </div>
     <script src="../renderer/icons.js"></script>
+    <script src="../renderer/brand.js"></script>
     <script src="settings.js"></script>
   </body>
 </html>

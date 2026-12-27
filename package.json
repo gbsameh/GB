@@ -1,7 +1,7 @@
 {
   "name": "gb-browser",
   "productName": "GB",
-  "version": "2.9.3",
+  "version": "2.9.4",
   "description": "GB - a fast, private, Arabic-first desktop browser built on Electron",
   "main": "src/main/main.js",
   "private": true,
@@ -71,7 +71,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "GB",
-      "artifactName": "GB-Setup-${version}.exe"
+      "artifactName": "GB-Setup-${version}.exe",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
     },
     "portable": {
       "artifactName": "GB-Portable-${version}.exe"

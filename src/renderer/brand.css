@@ -1,0 +1,25 @@
+/* The GB lockup: the mark and the wordmark, spaced the same on every surface.
+ *
+ * One rule: the gap is a quarter of the mark's box. A page sets
+ * --gb-mark-size and nothing else sets a gap, so the header, the About screen
+ * and the start page cannot drift apart.
+ */
+[data-gb-mark] {
+  display: block;
+  width: var(--gb-mark-size, 18px);
+  height: var(--gb-mark-size, 18px);
+  flex: 0 0 auto;
+}
+
+[data-gb-mark] .gb-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.gb-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--gb-mark-size, 18px) * 0.25);
+  direction: ltr;
+}

@@ -33,17 +33,15 @@ main {
   text-align: center;
 }
 
+/* The lock screen shows the mark alone, with no tile behind it: the mark is the
+   identity now, so it does not need a coloured square to sit in. */
 .mark {
+  --gb-mark-size: 46px;
   width: 46px;
   height: 46px;
   margin: 0 auto 12px;
   display: grid;
   place-items: center;
-  border-radius: 13px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-weight: 700;
-  letter-spacing: 0.02em;
 }
 
 h1 {

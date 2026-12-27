@@ -33,6 +33,10 @@ const PAGE_HOSTS = {
   focus: path.join(PAGES_DIR, 'focus'),
 };
 const LOCALES_DIR = path.join(SRC_DIR, 'locales');
+// The brand mark is shared by the start page, the settings window and the lock
+// screen. Those two load it as ../renderer/... over file://; this route gives the
+// start page, which runs on gb://, the same two files.
+const RENDERER_DIR = path.join(SRC_DIR, 'renderer');
 const WALLPAPERS_DIR = path.join(SRC_DIR, '..', 'assets', 'wallpapers');
 
 const VIDEO_MIME = {
@@ -148,6 +152,11 @@ function resolveTarget(pathname, host) {
     const name = path.basename(clean);
     const file = path.join(LOCALES_DIR, name);
     return inside(LOCALES_DIR, file) ? { file } : null;
+  }
+  if (clean.startsWith('/renderer/')) {
+    const name = path.basename(clean);
+    const file = path.join(RENDERER_DIR, name);
+    return inside(RENDERER_DIR, file) ? { file } : null;
   }
   const file = path.join(root, clean.replace(/^\/+/, ''));
   return inside(root, file) ? { file } : null;

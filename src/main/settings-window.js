@@ -18,6 +18,7 @@ function open(entry) {
   }
   const theme = themes.payload();
   settingsWindow = new BrowserWindow({
+    icon: path.join(__dirname, '..', '..', 'assets', 'icon.png'),
     width: 980,
     height: 780,
     minWidth: 760,

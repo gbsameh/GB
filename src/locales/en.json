@@ -119,6 +119,7 @@
   },
   "settings": {
     "title": "Settings",
+    "version": "Version",
     "appearance": "Appearance",
     "mode": "Mode",
     "light": "Light",

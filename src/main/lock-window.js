@@ -23,6 +23,7 @@ function createWindow() {
   if (lockWindow && !lockWindow.isDestroyed()) return lockWindow;
   const theme = themes.payload();
   lockWindow = new BrowserWindow({
+    icon: path.join(__dirname, '..', '..', 'assets', 'icon.png'),
     width: 460,
     height: 520,
     resizable: false,
