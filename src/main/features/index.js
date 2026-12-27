@@ -14,6 +14,7 @@ module.exports = [
   require('./download-queue'),
   require('./downloads'),
   require('./extensions'),
+  require('./extension-downloads'),
   require('./find'),
   require('./focus'),
   require('./footprint'),

@@ -224,7 +224,15 @@ function openPopup(dir, parent) {
     title: 'GB',
     autoHideMenuBar: true,
     backgroundColor: '#0f1218',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // An extension page gets chrome.downloads from here: Electron's engine
+      // does not implement it, and a download manager is the first thing an
+      // extension in this browser wants.
+      preload: path.join(__dirname, '..', 'preload', 'extension-downloads-preload.js'),
+    },
   });
   win.loadURL(url).catch((err) => console.error('[extensions] popup failed', err && err.message));
   return { ok: true, url };

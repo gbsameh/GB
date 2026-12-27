@@ -31,6 +31,7 @@ const CHECKS = [
   'shared-payload',
   'dev-hooks',
   'extension-log',
+  'extension-downloads',
 ];
 
 async function main() {

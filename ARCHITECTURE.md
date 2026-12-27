@@ -72,6 +72,7 @@ the actual work and are required by the features that need them.
 | `user-agent.js` | the one identity every window reports to a site |
 | `extensions.js` | experimental extensions: the list, the switch, removal and the folder picker |
 | `extension-log.js` | what an extension reported to nobody: load-time warnings, console errors and crashes, kept per extension for the panel |
+| `extension-downloads.js` | chrome.downloads for extension pages, on top of GB's own download path: items, progress, pause, resume, cancel, erase, remove, open, icon |
 | `palette.js` | the command palette: the shortcut it answers to, what it lists, and the window space it borrows while open |
 | `screenshot.js` | screenshots with annotation: the capture, and the annotator window that draws on it |
 | `i18n.js`, `themes.js`, `urls.js`, `shortcuts.js`, `config.js` | shared, stateless services |
@@ -224,6 +225,17 @@ the engine is Electron's, a content script and an extension's own page work and
 most of the rest does not: there is no toolbar button wired to GB's chrome, no
 Chrome Web Store install, and only the `chrome.*` surface Electron implements.
 The panel says this in one line rather than leaving him to discover it.
+Electron's engine has no `chrome.downloads`, so an extension that calls it gets
+`undefined` and throws where nobody sees it. `extension-downloads.js` provides
+the namespace for extension **pages** (a popup, an options page) through
+`extension-downloads-preload.js`, which installs it in the page itself before
+the page's own scripts run. Every download goes through the session's normal
+download path, so it lands in the same folder as the user's other downloads and
+appears in the same list. Service workers are out of reach: Electron starts them
+with no page to attach to, so an extension whose logic lives in its worker still
+has no `chrome.downloads`. Request headers and `onDeterminingFilename` are not
+implemented and fail with a message rather than pretending.
+
 `extension-log.js` keeps what the engine reports and nobody sees otherwise: the
 load-time warnings (a permission the engine does not know is dropped there), the
 console output of extension pages, and a page that crashes. The panel shows the

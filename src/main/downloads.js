@@ -124,6 +124,14 @@ function sessionBytes() {
   return sessionDownloaded;
 }
 
+// One hook for the extension downloads API: it needs the DownloadItem itself to
+// report progress and to pause, resume or cancel it.
+let downloadWatcher = null;
+
+function setDownloadWatcher(fn) {
+  downloadWatcher = typeof fn === 'function' ? fn : null;
+}
+
 function setSaveObserver(fn) {
   saveObserver = typeof fn === 'function' ? fn : null;
 }
@@ -369,6 +377,14 @@ function attachSession(ses) {
       console.error('[downloads] could not set the save path:', err && err.message);
     }
 
+    if (downloadWatcher) {
+      try {
+        downloadWatcher(item, item.getSavePath() || savePath);
+      } catch (err) {
+        console.error('[downloads] the download watcher failed:', err && err.message);
+      }
+    }
+
     const webContentsId = webContents && !webContents.isDestroyed() ? webContents.id : null;
     const send = (payload) => {
       if (router) router(webContentsId, payload);
@@ -441,6 +457,8 @@ module.exports = {
   setRouter,
   queueSave,
   setSaveObserver,
+  setDownloadWatcher,
+  uniquePath,
   sessionBytes,
   downloadsDir,
 };
