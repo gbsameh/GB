@@ -281,9 +281,25 @@ to once per launch and `prefers-reduced-motion` skips it. The start page is excl
 mark entirely (`IS_START_PAGE` in `tab-preload.js`), so the two never run at the
 same time. Every other page gets the loading mark instead: the same G, drawn on
 a veil by `tab-preload.js` from a phase that `tabs.js` reports
-(`preparing` -> `connecting` -> `loading`, or `failed`), mounted only after
-260 ms so a fast load never sees it. It carries no words; the state is carried by
-which part of the mark is drawn and how it moves.
+(`preparing` -> `connecting` -> `loading`, then `done` or `failed`), mounted only
+after 260 ms so a fast load never sees it. It carries no words; the state is
+carried by which part of the mark is drawn and how it moves.
+
+The mark has a bounded life. `done` is what ends it, and `tabs.js` sends `done`
+from both `did-finish-load` and `did-stop-loading`; a page can paint in full and
+still never reach the success event when one subresource hangs, so a 2 s timer
+started at `dom-ready` sends `done` itself if neither event arrives, and every
+one of those paths clears the timer on `did-start-loading` so a new navigation
+gets its own window. The page side ends the mark on the same `done` phase and, as
+a backstop, on `window` load, `pageshow` and `readyState === 'complete'`, so a
+missed message cannot leave it spinning. `scripts/test/checks/loading.js` holds
+both ends.
+
+The veil is pinned to the viewport with `!important` (`position: fixed`, `0/0`,
+`100vw`, `100vh`): page CSS such as `html { height: ... }` was resizing the
+overlay and dragging the mark off centre on real sites. Page CSS may not move it,
+and `getComputedStyle` is not evidence here, because computed style omits the
+`!important` that is doing the work.
 
 Tabs move like paper: a new tab takes its space instead of appearing in it, a
 closed one settles rather than snapping, a sleeping one desaturates and breathes

@@ -240,6 +240,18 @@ class TabManager extends EventEmitter {
       this.emitChange();
     };
 
+    // A page can be up and usable while a subresource still hangs, and then
+    // neither the page's load event nor did-stop-loading ever comes. The mark
+    // gets a bounded life after the document is ready, so it can never outlive
+    // the page it is covering.
+    let settleTimer = 0;
+    const clearSettle = () => {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = 0;
+      }
+    };
+
     // What the page itself shows while it loads: the same events, said in
     // words, so "preparing", "connecting" and "loading" never look alike.
     const tell = (phase) => {
@@ -255,6 +267,7 @@ class TabManager extends EventEmitter {
       tab.loading = true;
       tab.failed = false;
       tab.progress = 0.08;
+      clearSettle();
       tell('preparing');
       this.emitChange();
     });
@@ -266,15 +279,32 @@ class TabManager extends EventEmitter {
     wc.on('dom-ready', () => {
       tell('loading');
       step(0.55);
+      clearSettle();
+      settleTimer = setTimeout(() => {
+        settleTimer = 0;
+        if (!tab.failed) tell('done');
+      }, 2000);
     });
 
     wc.on('did-frame-finish-load', (event, isMainFrame) => {
       if (isMainFrame) step(0.85);
     });
 
+    // The end of a load, said out loud. did-stop-loading is the one that always
+    // comes: a page can finish with a subresource still hanging, so the page's
+    // own load event is not enough to put the loading mark away.
+    wc.on('did-finish-load', () => {
+      clearSettle();
+      if (!tab.failed) tell('done');
+    });
+
     wc.on('did-stop-loading', () => {
+      clearSettle();
       tab.loading = false;
-      if (!tab.failed) tab.progress = 1;
+      if (!tab.failed) {
+        tab.progress = 1;
+        tell('done');
+      }
       this.recordVisit(tab);
       this.emitChange();
     });
@@ -303,6 +333,7 @@ class TabManager extends EventEmitter {
     wc.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!isMainFrame) return;
       if (errorCode === -3) return; // ERR_ABORTED: the user navigated away
+      clearSettle();
       tab.error = { code: errorCode, description: String(errorDescription || ''), url: validatedURL || tab.url };
       tab.loading = false;
       // The line stops where it got to and stays broken there.

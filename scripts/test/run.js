@@ -28,6 +28,7 @@ const CHECKS = [
   'extensions',
   'palette',
   'mark',
+  'loading',
   'screenshot',
   'shared-payload',
   'dev-hooks',

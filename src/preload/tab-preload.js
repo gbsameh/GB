@@ -1457,7 +1457,9 @@ setTimeout(probeReader, 1500);
  */
 
 const LOAD_CSS = `
-#gb-load { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center;
+#gb-load { position: fixed !important; top: 0 !important; left: 0 !important;
+  width: 100vw !important; height: 100vh !important; margin: 0 !important;
+  z-index: 2147483646; display: grid; place-items: center;
   background: rgba(10, 12, 16, 0.55); opacity: 0; pointer-events: none;
   transition: opacity 160ms ease-out; }
 #gb-load[data-on="1"] { opacity: 1; }
@@ -1540,7 +1542,11 @@ function dropLoadMark() {
 
 function setLoadPhase(phase) {
   loadPhase = phase;
-  if (phase === 'failed' || !phase) {
+  // 'done' is the browser saying the tab is no longer loading. It is the only
+  // end signal that always arrives: a page can finish with a subresource still
+  // hanging (a long poll, a stuck image), and then its own load event never
+  // fires. 'failed' ends it too.
+  if (phase === 'failed' || phase === 'done' || !phase) {
     dropLoadMark();
     return;
   }
@@ -1565,8 +1571,12 @@ try {
     // Already done before this ran: nothing to show.
   } else {
     window.addEventListener('load', dropLoadMark, { once: true });
+    window.addEventListener('pageshow', dropLoadMark, { once: true });
     document.addEventListener('DOMContentLoaded', () => {
       if (loadNode) loadNode.dataset.phase = 'loading';
+    });
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'complete') dropLoadMark();
     });
   }
 } catch (err) {
