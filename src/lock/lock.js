@@ -35,7 +35,8 @@ function applyLanguage(boot) {
   document.documentElement.lang = lang;
   document.documentElement.dir = boot.dir || (lang === 'ar' ? 'rtl' : 'ltr');
   document.title = t('lock.windowTitle');
-  el('title').textContent = t('lock.title');
+  // The mark stands alone now, so the lock screen says what it is in words
+  // instead of printing the name under the mark.
   el('subtitle').textContent = t('lock.subtitle');
   el('unlock').textContent = t('lock.unlock');
   el('password').placeholder = t('lock.passwordPlaceholder');

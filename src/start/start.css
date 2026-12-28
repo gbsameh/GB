@@ -58,39 +58,72 @@ body.private {
   margin: auto 0;
 }
 
-/* The start page lockup: the mark sits beside the wordmark on the same line.
-   The mark's box is 0.88 of the wordmark size, which puts its ink level with
-   the cap height of the letters; the gap is a quarter of the mark, from
-   brand.css. */
+/* The start page carries the mark on its own. No wordmark beside it: the mark
+   is the identity, and the letters only ever appear as a name in text. */
 .brand {
-  font-size: clamp(64px, 12vw, 112px);
-  --gb-mark-size: 0.88em;
+  --gb-mark-size: clamp(112px, 16vw, 160px);
+  display: grid;
+  place-items: center;
+  width: var(--gb-mark-size);
+  height: var(--gb-mark-size);
 }
 
-.brand .wordmark {
-  font-size: 1em;
-  padding-inline-start: 0;
-  padding-inline-end: 0.14em;
+/* Both copies of the mark share the one cell: the drawn SVG while it
+   assembles, the rendered depth image once it settles. */
+.brand > * {
+  grid-area: 1 / 1;
 }
 
-.wordmark {
-  font-family: var(--font-heading, inherit);
-  font-size: clamp(64px, 12vw, 112px);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  line-height: 1;
-  padding-inline-start: 0.14em;
-  background: linear-gradient(180deg, #ffffff 10%, #9fb4e8 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  user-select: none;
+.brand-depth {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-body.private .wordmark {
-  background: linear-gradient(180deg, #ffffff 10%, #b98cff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
+.brand-depth[hidden],
+.brand-flat[hidden] {
+  display: none;
+}
+
+/* Assembling on launch: the ring draws itself round from the break, then the
+   bar lands in place. Short, once, and never in the way of the app.
+   Both paths declare pathLength="120" in brand.js, so the dash has to be the
+   whole 120: a shorter dash repeats along the path and paints the bar as two
+   blocks with a gap sliding between them instead of one bar drawing in. */
+.brand.assembling .gb-ring,
+.brand.assembling .gb-bar {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+}
+
+.brand.assembling .gb-ring {
+  animation: brand-ring 800ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+.brand.assembling .gb-bar {
+  animation: brand-bar 240ms cubic-bezier(0.22, 0.61, 0.36, 1) 800ms forwards;
+}
+
+/* At rest the mark is whole. The dash pattern belongs to the assembly and is
+   cleared the moment it ends, so the drawn G stands complete on its own even
+   if the depth image is missing or never loads. */
+.brand:not(.assembling) .gb-ring,
+.brand:not(.assembling) .gb-bar {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+
+@keyframes brand-ring {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes brand-bar {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand.assembling .gb-ring,
+  .brand.assembling .gb-bar { animation: none; stroke-dashoffset: 0; }
 }
 
 .tagline { margin: 0; color: var(--muted); font-size: 15px; text-align: center; }
@@ -190,7 +223,7 @@ body.private .wordmark {
 
 .footer { color: var(--text-muted, #5f6a7d); font-size: 12px; text-align: center; }
 
-/* Wallpaper layer: the image sits behind a scrim so the wordmark and the search
+/* Wallpaper layer: the image sits behind a scrim so the mark and the search
    box stay readable on any picture, light or dark. */
 body.has-wallpaper { background-color: var(--bg); }
 

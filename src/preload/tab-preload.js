@@ -1438,3 +1438,150 @@ const probeReader = () => {
   setTimeout(probeReader, 1200);
 };
 setTimeout(probeReader, 1500);
+
+/* ---------- the loading mark ----------
+ *
+ * While a page is on its way, the G draws itself instead of a spinner, and the
+ * way it moves is the only thing that says which part of the wait it is:
+ *
+ *   preparing  the arc draws itself in and out, unhurried: the browser is
+ *              getting ready, nothing is on the wire yet
+ *   connecting the same arc, thinner and sweeping round: waiting on the network
+ *   loading    the arc closes in with the red bar breathing: the page is here
+ *              and is being assembled
+ *   failed     everything stops where it is, dimmed
+ *
+ * No text, no percentage, no timer that fills anything. It appears only if the
+ * load is still going after a moment, so a fast page never sees it, and it
+ * leaves at once when the load ends.
+ */
+
+const LOAD_CSS = `
+#gb-load { position: fixed; inset: 0; z-index: 2147483646; display: grid; place-items: center;
+  background: rgba(10, 12, 16, 0.55); opacity: 0; pointer-events: none;
+  transition: opacity 160ms ease-out; }
+#gb-load[data-on="1"] { opacity: 1; }
+#gb-load svg { width: 68px; height: 68px; overflow: visible; }
+#gb-load .gb-ring { fill: none; stroke: #ffffff; stroke-width: 30; stroke-linecap: butt; }
+#gb-load .gb-bar { fill: none; stroke: #D9432B; stroke-width: 30; stroke-linecap: butt; }
+#gb-load[data-phase="preparing"] .gb-ring { animation: gb-draw 1.7s ease-in-out infinite alternate; }
+#gb-load[data-phase="preparing"] .gb-bar { opacity: 0.25; }
+#gb-load[data-phase="connecting"] .gb-ring { stroke-width: 22; animation: gb-sweep 1.15s linear infinite; }
+#gb-load[data-phase="connecting"] .gb-bar { opacity: 0.15; }
+#gb-load[data-phase="loading"] .gb-ring { animation: gb-close 0.95s ease-in-out infinite; }
+#gb-load[data-phase="loading"] .gb-bar { animation: gb-breathe 1.3s ease-in-out infinite; }
+#gb-load[data-phase="failed"] { opacity: 0; }
+@keyframes gb-draw {
+  from { stroke-dasharray: 20 120; stroke-dashoffset: 0; }
+  to { stroke-dasharray: 92 120; stroke-dashoffset: -14; }
+}
+@keyframes gb-sweep {
+  from { stroke-dasharray: 34 120; stroke-dashoffset: 0; }
+  to { stroke-dasharray: 34 120; stroke-dashoffset: -154; }
+}
+@keyframes gb-close {
+  0% { stroke-dasharray: 62 120; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 104 120; stroke-dashoffset: -10; }
+  100% { stroke-dasharray: 62 120; stroke-dashoffset: -20; }
+}
+@keyframes gb-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #gb-load .gb-ring, #gb-load .gb-bar { animation: none !important; }
+  #gb-load .gb-ring { stroke-dasharray: 78 120; }
+}
+`;
+
+const LOAD_SVG =
+  '<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">' +
+  '<path class="gb-bar" pathLength="120" d="M 152,128 H 214"/>' +
+  '<path class="gb-ring" pathLength="120" d="M 214,128 A 86,86 0 0 1 85,202.48 M 60.23,180.95 A 86,86 0 0 1 154.58,46.21"/>' +
+  '</svg>';
+
+let loadNode = null;
+let loadTimer = 0;
+let loadPhase = '';
+
+function mountLoadMark() {
+  if (loadNode || !document.documentElement) return;
+  const style = document.createElement('style');
+  style.textContent = LOAD_CSS;
+  const node = document.createElement('div');
+  node.id = 'gb-load';
+  node.setAttribute('aria-hidden', 'true');
+  node.dataset.phase = loadPhase || 'preparing';
+  node.innerHTML = LOAD_SVG;
+  document.documentElement.appendChild(style);
+  document.documentElement.appendChild(node);
+  loadNode = node;
+  requestAnimationFrame(() => {
+    if (loadNode) loadNode.dataset.on = '1';
+  });
+}
+
+let loadDroppedAt = 0;
+
+function dropLoadMark() {
+  clearTimeout(loadTimer);
+  loadTimer = 0;
+  const node = loadNode;
+  loadNode = null;
+  loadDroppedAt = Date.now();
+  if (!node) return;
+  node.dataset.on = '0';
+  setTimeout(() => {
+    if (node.parentNode) node.parentNode.removeChild(node);
+    const style = node.previousSibling;
+    if (style && style.tagName === 'STYLE') style.remove();
+  }, 180);
+}
+
+function setLoadPhase(phase) {
+  loadPhase = phase;
+  if (phase === 'failed' || !phase) {
+    dropLoadMark();
+    return;
+  }
+  if (loadNode) {
+    loadNode.dataset.phase = phase;
+    return;
+  }
+  // A load that finishes quickly never shows anything at all.
+  if (!loadTimer) {
+    loadTimer = setTimeout(() => {
+      loadTimer = 0;
+      if (loadPhase && loadPhase !== 'failed') mountLoadMark();
+    }, 260);
+  }
+}
+
+// The page knows when it is done, so it puts the mark away itself: no message
+// can hide a load that is still running, and a load that ends takes it away at
+// once.
+try {
+  if (document.readyState === 'complete') {
+    // Already done before this ran: nothing to show.
+  } else {
+    window.addEventListener('load', dropLoadMark, { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+      if (loadNode) loadNode.dataset.phase = 'loading';
+    });
+  }
+} catch (err) {
+  /* no document: nothing to show */
+}
+
+// The start page owns the opening moment with its own assembly, so the loading
+// mark stays out of its way.
+const IS_START_PAGE = /\/start\/index\.html$/.test(location.pathname);
+
+try {
+  if (IS_START_PAGE) throw new Error('start page');
+  ipcRenderer.on('tab:phase', (_event, payload) => {
+    if (payload && payload.phase) setLoadPhase(String(payload.phase));
+  });
+} catch (err) {
+  /* no bridge: the page simply shows nothing extra */
+}

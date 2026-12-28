@@ -42,10 +42,10 @@ button, input, select { font: inherit; color: inherit; }
   -webkit-app-region: drag;
 }
 
-#head .title { font-weight: 600; font-size: 14px; min-width: 120px; -webkit-app-region: no-drag; --gb-mark-size: 18px; }
+#head .title { font-weight: 600; font-size: 14px; min-width: 34px; -webkit-app-region: no-drag; --gb-mark-size: 22px; }
 
-/* The About screen carries the lockup at reading size, on the same rule as the header. */
-.about-brand { --gb-mark-size: 30px; margin: 2px 0 16px; font-weight: 700; font-size: 22px; letter-spacing: 0.02em; }
+/* The About screen carries the mark at reading size, on its own. */
+.about-brand { --gb-mark-size: 34px; margin: 2px 0 16px; }
 
 .search {
   display: flex;

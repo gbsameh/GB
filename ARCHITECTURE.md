@@ -252,6 +252,39 @@ and nothing loops, so the line is only ever as long as the load actually is, and
 a broken load keeps its gap until the tab reloads. The line grows from the inline
 start, which means right to left in Arabic.
 
+### The mark, and what the opening moment belongs to
+
+The mark is drawn from one geometry, in `src/renderer/brand.js`: a ring with a
+break at the upper right and a red bar in the gap. Every surface asks for
+`[data-gb-mark]` and sets `--gb-mark-size`; nothing else draws the mark, so the
+header, the About panel, the lock screen and the start page cannot drift apart.
+The mark never sits beside the letters: there is no lockup, and where the name is
+needed it is text (the window title, the version row in About).
+
+Two renderings, one geometry. Below 112px the mark is flat, drawn as vector
+`currentColor` plus the red accent. At 112px and above (the start page) the
+rendered depth image `src/start/gb-mark-160.png` takes over, the 03 SOLID
+treatment; it is swapped in only after the assembly settles and only in the dark
+theme, because on paper the light cut would vanish. Icons and controls get their
+depth from the `--icon-elev-*` tokens in `brand.css`: shadow on the icon, never
+on the button surface, so a press moves nothing around it.
+
+The opening moment belongs to the start page's assembly, not to the loading mark.
+On the first launch of a session the ring draws itself from the break and the red
+bar lands last (800 ms ring, 240 ms bar, ease-out, no overshoot), then the depth
+image takes over. Both paths declare `pathLength="120"` and the assembling dash
+is the whole 120, so each path paints once as one piece; a shorter dash repeats
+along the path and the bar shows as two blocks sliding. At rest the dash pattern
+is cleared, so the drawn G is whole even with the depth image absent, and
+`scripts/test/checks/mark.js` holds that line. A `sessionStorage` flag keeps it
+to once per launch and `prefers-reduced-motion` skips it. The start page is excluded from the loading
+mark entirely (`IS_START_PAGE` in `tab-preload.js`), so the two never run at the
+same time. Every other page gets the loading mark instead: the same G, drawn on
+a veil by `tab-preload.js` from a phase that `tabs.js` reports
+(`preparing` -> `connecting` -> `loading`, or `failed`), mounted only after
+260 ms so a fast load never sees it. It carries no words; the state is carried by
+which part of the mark is drawn and how it moves.
+
 Tabs move like paper: a new tab takes its space instead of appearing in it, a
 closed one settles rather than snapping, a sleeping one desaturates and breathes
 slowly. Every duration is 120 to 160 ms and all of it is off under

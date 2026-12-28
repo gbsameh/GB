@@ -134,6 +134,7 @@ class TabManager extends EventEmitter {
       loading: true,
       progress: 0,
       failed: false,
+      phase: 'preparing',
       favicon: null,
       error: null,
       // Filled in by the page's own preload: how many voices the machine has,
@@ -195,6 +196,7 @@ class TabManager extends EventEmitter {
     tab.loading = true;
     tab.progress = 0;
     tab.failed = false;
+    tab.phase = 'preparing';
     tab.url = url;
     tab.host = hostnameOf(url);
     adblock.setSite(tab.webContents.id, url);
@@ -238,14 +240,33 @@ class TabManager extends EventEmitter {
       this.emitChange();
     };
 
+    // What the page itself shows while it loads: the same events, said in
+    // words, so "preparing", "connecting" and "loading" never look alike.
+    const tell = (phase) => {
+      tab.phase = phase;
+      try {
+        if (!wc.isDestroyed()) wc.send('tab:phase', { phase });
+      } catch (err) {
+        /* the page went away */
+      }
+    };
+
     wc.on('did-start-loading', () => {
       tab.loading = true;
       tab.failed = false;
       tab.progress = 0.08;
+      tell('preparing');
       this.emitChange();
     });
 
-    wc.on('dom-ready', () => step(0.55));
+    wc.on('did-start-navigation', (event, url, isInPlace, isMainFrame) => {
+      if (isMainFrame) tell('connecting');
+    });
+
+    wc.on('dom-ready', () => {
+      tell('loading');
+      step(0.55);
+    });
 
     wc.on('did-frame-finish-load', (event, isMainFrame) => {
       if (isMainFrame) step(0.85);
@@ -286,6 +307,12 @@ class TabManager extends EventEmitter {
       tab.loading = false;
       // The line stops where it got to and stays broken there.
       tab.failed = true;
+      tab.phase = 'failed';
+      try {
+        if (!wc.isDestroyed()) wc.send('tab:phase', { phase: 'failed' });
+      } catch (err) {
+        /* the page went away */
+      }
       this.emit('load-error', tab, tab.error);
       this.emitChange();
     });

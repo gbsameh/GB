@@ -218,4 +218,45 @@ async function main() {
   document.getElementById('query').focus();
 }
 
+// The launch assembly: once per session, on the first window only. The vector
+// mark draws itself, then the lit cut takes its place. A start page opened
+// later shows the settled mark straight away.
+function playLaunchAssembly() {
+  const brand = document.getElementById('brand');
+  const depth = document.getElementById('brand-depth');
+  if (!brand) return;
+  let already = false;
+  try {
+    already = window.sessionStorage.getItem('gb-assembled') === '1';
+  } catch (err) {
+    already = false;
+  }
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (already || reduced) {
+    if (depth) depth.hidden = false;
+    const flat = brand.querySelector('.brand-flat');
+    if (flat) flat.hidden = true;
+    return;
+  }
+  brand.classList.add('assembling');
+  setTimeout(() => {
+    brand.classList.remove('assembling');
+    // The lit cut takes over once the mark is complete, and only in the dark
+    // theme: on paper the ring is dark and the light cut would vanish.
+    const dark = document.documentElement.dataset.mode !== 'light';
+    if (dark && depth) {
+      depth.hidden = false;
+      const flat = brand.querySelector('.brand-flat');
+      if (flat) flat.hidden = true;
+    }
+    try {
+      window.sessionStorage.setItem('gb-assembled', '1');
+    } catch (err) {
+      /* private mode: it plays again next time, which is harmless */
+    }
+  }, 1060);
+}
+
+playLaunchAssembly();
+
 main().catch((err) => console.error('start page failed', err));

@@ -1,8 +1,7 @@
-/* The GB lockup: the mark and the wordmark, spaced the same on every surface.
+/* The GB mark, on its own on every surface.
  *
- * One rule: the gap is a quarter of the mark's box. A page sets
- * --gb-mark-size and nothing else sets a gap, so the header, the About screen
- * and the start page cannot drift apart.
+ * There is no lockup: the mark never sits beside the letters. Where the name is
+ * needed it is text (the window title, the About version row), never artwork.
  */
 [data-gb-mark] {
   display: block;
@@ -17,9 +16,59 @@
   height: 100%;
 }
 
-.gb-lockup {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--gb-mark-size, 18px) * 0.25);
-  direction: ltr;
+/* ---------- elevation ----------
+ * One scale for the app's own icons and controls. The shadow never goes past
+ * 2px of offset or blur, so nothing smears at 16px, and pressing flips the
+ * shadow instead of removing it: that flip is what reads as being pushed in.
+ */
+:root {
+  --icon-elev-0: none;
+  --icon-elev-1: drop-shadow(0 1px 0 rgba(21, 18, 15, 0.18));
+  --icon-elev-2: drop-shadow(0 1.5px 1.5px rgba(21, 18, 15, 0.22));
+  --icon-elev-press: drop-shadow(0 -1px 0 rgba(21, 18, 15, 0.12));
+}
+
+html[data-mode="dark"] {
+  --icon-elev-1: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.45));
+  --icon-elev-2: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.45));
+  --icon-elev-press: drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.45));
+}
+
+/* The icon carries the elevation, never the button surface, so a press cannot
+   move anything around it. */
+.icon-btn svg,
+.icon-btn .gb-icon,
+.win-btn svg,
+.tab .tab-close svg {
+  filter: var(--icon-elev-0);
+  transition: filter 90ms linear, transform 90ms linear, opacity 90ms linear;
+}
+
+.icon-btn:hover svg,
+.icon-btn:focus-visible svg,
+.win-btn:hover svg {
+  filter: var(--icon-elev-1);
+}
+
+/* The button that owns the open panel stays raised while it is selected. */
+.icon-btn.active svg {
+  filter: var(--icon-elev-2);
+}
+
+/* Pressed: the shadow flips under the icon and the icon alone sinks a pixel. */
+.icon-btn:active svg,
+.win-btn:active svg,
+.tab .tab-close:active svg {
+  filter: var(--icon-elev-press);
+  transform: translateY(1px);
+  opacity: 0.92;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn svg,
+  .icon-btn .gb-icon,
+  .win-btn svg,
+  .tab .tab-close svg {
+    transition: none;
+  }
 }

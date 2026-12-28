@@ -27,6 +27,7 @@ const CHECKS = [
   'user-agent',
   'extensions',
   'palette',
+  'mark',
   'screenshot',
   'shared-payload',
   'dev-hooks',

@@ -6,9 +6,8 @@
  * keeps the GB red. Do not redraw it here - the SVG in assets/brand is the
  * source of truth.
  *
- * Size and spacing live in brand.css. A page sets --gb-mark-size once; the gap
- * between the mark and the wordmark is always a quarter of that, so every
- * lockup in the app is spaced the same way.
+ * Size lives in brand.css: a page sets --gb-mark-size once. The mark always
+ * stands alone - it is never set beside the letters, and there is no lockup.
  *
  * Usage: <span data-gb-mark></span> then GBBrand.render(root),
  *        or GBBrand.markup() for a string.
@@ -27,8 +26,8 @@
   function markup() {
     return (
       '<svg class="gb-mark" viewBox="0 0 256 256" fill="none" aria-hidden="true" focusable="false">' +
-      '<path d="' + BAR + '" stroke="' + RED + '" stroke-width="30" stroke-linecap="butt"/>' +
-      '<path d="' + RING + '" stroke="currentColor" stroke-width="30" stroke-linecap="butt"/>' +
+      '<path class="gb-bar" pathLength="120" d="' + BAR + '" stroke="' + RED + '" stroke-width="30" stroke-linecap="butt"/>' +
+      '<path class="gb-ring" pathLength="120" d="' + RING + '" stroke="currentColor" stroke-width="30" stroke-linecap="butt"/>' +
       '</svg>'
     );
   }
